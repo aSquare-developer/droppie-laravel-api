@@ -2759,16 +2759,16 @@
         },
         {
             "name": "nforst/fagus",
-            "version": "v1.1.1",
+            "version": "v1.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nforst/fagus.git",
-                "reference": "cd3a67467d7600c141b21f94c507c0e94c899dcb"
+                "reference": "d24456753e02c56864501222f7e0866fc43b994d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nforst/fagus/zipball/cd3a67467d7600c141b21f94c507c0e94c899dcb",
-                "reference": "cd3a67467d7600c141b21f94c507c0e94c899dcb",
+                "url": "https://api.github.com/repos/nforst/fagus/zipball/d24456753e02c56864501222f7e0866fc43b994d",
+                "reference": "d24456753e02c56864501222f7e0866fc43b994d",
                 "shasum": ""
             },
             "require": {
@@ -2782,10 +2782,12 @@
                 "laravel/pint": "^1.32",
                 "orchestra/testbench": "^11.0",
                 "phpunit/phpunit": "^12.0",
+                "psr/simple-cache": "^3.0",
                 "spatie/laravel-pdf": "^2.0"
             },
             "suggest": {
                 "laravel/framework": "PDFs from Blade views, with a facade, responses and filesystem disks (Laravel 13)",
+                "psr/simple-cache": "Keeps what a resolver fetched in a PSR-16 cache, with cache() (^3.0)",
                 "spatie/laravel-pdf": "Fagus as the `fagus` driver of laravel-pdf (^2.0)"
             },
             "bin": [
@@ -2839,7 +2841,7 @@
                 "issues": "https://github.com/nforst/fagus/issues",
                 "source": "https://github.com/nforst/fagus"
             },
-            "time": "2026-11-25T00:32:05+00:00"
+            "time": "2026-11-27T18:16:42+00:00"
         },
         {
             "name": "nikic/php-parser",
@@ -10777,5 +10779,5 @@
     "platform-overrides": {
         "php": "8.3.0"
     },
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.9.0"
 }
