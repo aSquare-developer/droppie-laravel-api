@@ -77,6 +77,10 @@ return [
 
         // Ignore the Laravel Horizon, Laravel Telescope and Laravel Debugbar routes
         '/^\/(horizon|telescope|_debugbar)(\/|$)/',
+
+        // Scheduler housekeeping runs every minute and is watched by Cron monitors; tracing it
+        // used up most of the span quota. Jobs it runs (App\Jobs\...) are still traced.
+        '/^(schedule:run|queue:work|routes:recover-stuck|sanctum:prune-expired|queue:prune-failed|cache:prune-expired)(\s|$)/',
     ],
 
     // Breadcrumb specific configuration

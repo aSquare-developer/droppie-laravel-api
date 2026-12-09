@@ -17,6 +17,7 @@ use Sentry\Breadcrumb;
 use Sentry\Event;
 use Sentry\SentrySdk;
 use Sentry\Tracing\Span;
+use Sentry\Tracing\TransactionContext;
 use Sentry\UserDataBag;
 use Tests\Support\SentrySpy;
 
@@ -189,3 +190,19 @@ it('strips google keys from http client breadcrumbs and spans', function () {
         ->and($scrubbed->getSpans()[0]->getDescription())->toBe('GET https://maps.googleapis.com/maps/api/place/details/json?place_id=1&key=[Filtered]')
         ->and($scrubbed->getSpans()[0]->getData()['url'])->toBe('https://maps.googleapis.com/x?key=[Filtered]');
 });
+
+it('does not trace scheduler housekeeping, but still traces jobs and requests', function (string $name, bool $sent) {
+    $sentry = SentrySpy::install();
+    SentrySdk::getCurrentHub()->getClient()->getOptions()->setTracesSampleRate(1.0);
+
+    $transaction = Sentry\startTransaction(new TransactionContext($name));
+    $transaction->finish();
+
+    expect(collect($sentry->events)->filter(fn ($event) => $event->getTransaction() === $name))->toHaveCount($sent ? 1 : 0);
+})->with([
+    'queue worker' => ['queue:work --stop-when-empty --max-time=50', false],
+    'stuck route recovery' => ['routes:recover-stuck', false],
+    'cache pruning' => ['cache:prune-expired', false],
+    'route distance job' => ['App\Jobs\CalculateRouteDistance', true],
+    'web request' => ['/dashboard', true],
+]);

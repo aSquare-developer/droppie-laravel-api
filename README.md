@@ -118,6 +118,7 @@ The Laravel scheduler (`routes/console.php`) runs these tasks:
 - `routes:recover-stuck` every ten minutes: marks routes stuck in `pending` or `processing` for 60 minutes as failed (`--minutes` changes this), so they can be edited or deleted again.
 - `sanctum:prune-expired --hours=24` daily at 03:17: deletes API tokens that expired more than a day ago.
 - `queue:prune-failed --hours=720` daily at 03:27: deletes failed jobs older than 30 days.
+- `cache:prune-expired` daily at 03:37: deletes expired rows from the `cache` and `cache_locks` tables. The database cache only removes an expired key when it is read again, so without this the table only grows.
 
 Check them with `php artisan schedule:list`.
 
@@ -162,7 +163,7 @@ The event shows up in Sentry within a minute.
 - **Environment** is `APP_ENV`.
 - **Release** is the short git SHA. The deploy writes it to a `REVISION` file next to the code, so there is nothing to set by hand; `SENTRY_RELEASE` overrides it.
 - **Background jobs** are reported once they have used up their retries, not on every attempt. A rejected Google request or a missing Routes key is reported right away. "No drivable route" is a normal state of a route and is not an error. The failure emails to `ADMIN_ALERT_EMAIL` keep working alongside Sentry.
-- **Scheduler**: `queue:work`, `routes:recover-stuck`, `sanctum:prune-expired` and `queue:prune-failed` send Sentry Cron check-ins. A monitor reports missed runs, so you notice if the server's cron stops. `queue:work` opens an issue only after three missed minutes in a row.
+- **Scheduler**: `queue:work`, `routes:recover-stuck`, `sanctum:prune-expired` and `queue:prune-failed` send Sentry Cron check-ins. These housekeeping commands are not traced (`ignore_transactions`), since a trace every minute used up most of the span quota; the jobs they run and web requests still are. A monitor reports missed runs, so you notice if the server's cron stops. `queue:work` opens an issue only after three missed minutes in a row.
 - **Privacy**: no personal data is sent automatically (`send_default_pii` is off), and request bodies are never attached. `App\Support\SentryScrubber` also removes passwords, Sanctum tokens, Google API keys, cookies and SQL values from events, traces and breadcrumbs. The user is identified by id only.
 
 ## Roles and Admin Page
@@ -203,6 +204,26 @@ php artisan pdf:check
 ```
 
 The deploy runs this before switching releases, so a server that cannot run the binary keeps the previous release.
+
+## Security Headers and Logs
+
+Every response carries:
+- `X-Content-Type-Options: nosniff`;
+- `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`, so the site cannot be framed (clickjacking);
+- `Referrer-Policy: strict-origin-when-cross-origin`;
+- a `Permissions-Policy` that turns off camera, microphone, geolocation and payment.
+
+In production over HTTPS it also sends `Strict-Transport-Security` (one year). In production the session cookie is HTTPS-only unless `SESSION_SECURE_COOKIE=false` is set explicitly.
+
+Recommended log settings in the production `.env`; errors are reported to Sentry as well:
+
+```env
+LOG_STACK=daily
+LOG_DAILY_DAYS=14
+LOG_LEVEL=warning
+```
+
+Then run `php artisan config:cache`. Daily files are named `laravel-YYYY-MM-DD.log` in `storage/logs`, and files older than 14 days are deleted automatically.
 
 ## Passwords
 

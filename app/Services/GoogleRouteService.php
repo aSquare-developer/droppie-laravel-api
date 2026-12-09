@@ -37,18 +37,11 @@ class GoogleRouteService
         $cachedDistance = Cache::get($cacheKey);
 
         if ($cachedDistance !== null) {
+            // Counted in api_usage_daily rather than logged: a log line per route only fills the disk.
             $this->usage->record(ApiUsageCounter::ROUTES_CACHE_HIT);
-
-            Log::debug('Route distance cache hit', [
-                'cache_key' => $cacheKey,
-            ]);
 
             return (float) $cachedDistance;
         }
-
-        Log::debug('Route distance cache miss', [
-            'cache_key' => $cacheKey,
-        ]);
 
         $distanceKm = $this->fetchDistanceFromGoogle(
             $startAddress,

@@ -27,6 +27,7 @@ it('prunes expired api tokens and old failed jobs every day', function (string $
 })->with([
     'api tokens' => ['sanctum:prune-expired --hours=24', '17 3 * * *'],
     'failed jobs' => ['queue:prune-failed --hours=720', '27 3 * * *'],
+    'expired cache rows' => ['cache:prune-expired', '37 3 * * *'],
 ]);
 
 it('removes api tokens that expired more than a day ago', function () {

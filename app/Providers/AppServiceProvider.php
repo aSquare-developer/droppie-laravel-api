@@ -31,6 +31,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Production runs over HTTPS only, so the session cookie must never travel over plain HTTP.
+        // SESSION_SECURE_COOKIE=false still opts out explicitly.
+        if ($this->app->isProduction() && blank(config('session.secure'))) {
+            config(['session.secure' => true]);
+        }
+
         Gate::define('viewAdmin', fn (User $user): bool => $user->isAdmin());
         // Moderators and admins. No moderator features exist yet.
         Gate::define('moderate', fn (User $user): bool => $user->isModerator());
