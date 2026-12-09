@@ -29,3 +29,6 @@ Schedule::command('sanctum:prune-expired --hours=24')
 Schedule::command('queue:prune-failed --hours=720')
     ->dailyAt('03:27')
     ->sentryMonitor(checkInMargin: 30, maxRuntime: 10);
+
+// The database cache never deletes rows that are not read again; see PruneExpiredCache.
+Schedule::command('cache:prune-expired')->dailyAt('03:37');

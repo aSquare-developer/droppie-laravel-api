@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrackLastActivity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Every response, including /up, errors and API calls.
+        $middleware->append(SecurityHeaders::class);
+
         $middleware->appendToGroup('web', TrackLastActivity::class);
         $middleware->appendToGroup('api', TrackLastActivity::class);
 
