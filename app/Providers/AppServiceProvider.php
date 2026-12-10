@@ -63,6 +63,20 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Reset links: a few per address, and a cap per IP so the form cannot spray emails.
+        RateLimiter::for('password-reset', function (Request $request): array {
+            $email = Str::lower((string) $request->input('email'));
+
+            return [
+                Limit::perMinute(3)->by('password-reset|'.$email.'|'.$request->ip()),
+                Limit::perHour(20)->by('password-reset|'.$request->ip()),
+            ];
+        });
+
+        // Saving the new password: room for a few typos, but no guessing of tokens.
+        RateLimiter::for('password-update', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by('password-update|'.$request->ip()));
+
         RateLimiter::for('register', fn (Request $request): array => [
             Limit::perHour(5)->by($request->ip()),
             Limit::perDay(20)->by($request->ip()),

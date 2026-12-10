@@ -261,6 +261,27 @@ With mail working, the failure alerts to `ADMIN_ALERT_EMAIL` are delivered inste
 
 Web and API registration share one policy (`Password::defaults()` in `AppServiceProvider`): at least 10 characters with letters and numbers. In production new passwords are also checked against Have I Been Pwned (only a hash prefix is sent; if the service is unreachable the check passes), so the server needs outbound HTTPS to `api.pwnedpasswords.com`. Existing passwords keep working.
 
+## Password Reset
+
+"Forgot password?" on the login page (`/forgot-password`) emails a link to `/reset-password/{token}`. The link is valid for 60 minutes and works once. The answer is the same whether or not the email is registered, so the form does not reveal who has an account.
+
+A successful reset:
+- sets the new password and marks the email as verified, since the link proves the owner;
+- deletes every API token and every web session of the account, so the user is signed out on all devices.
+
+The API offers the same flow for the mobile client:
+
+```text
+POST /api/forgot-password   {email}
+POST /api/reset-password    {token, email, password, password_confirmation}
+```
+
+Rate limits:
+- reset links: 3 per minute per email and IP, and 20 per hour per IP;
+- saving the new password: 10 attempts per minute per IP.
+
+It needs working mail; see [Mail](#mail).
+
 ## API Tokens
 
 Sanctum API tokens expire after `SANCTUM_TOKEN_EXPIRATION` minutes (default 30 days). Clients must log in again once a token has expired.
