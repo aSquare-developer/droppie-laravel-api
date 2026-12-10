@@ -77,6 +77,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('password-update', fn (Request $request): Limit => Limit::perMinute(10)
             ->by('password-update|'.$request->ip()));
 
+        // New verification links: per account, so a typo-free user is never blocked by others.
+        RateLimiter::for('verification-email', fn (Request $request): array => [
+            Limit::perMinute(2)->by('verification-email|'.($request->user()?->getAuthIdentifier() ?? $request->ip())),
+            Limit::perHour(10)->by('verification-email-hour|'.($request->user()?->getAuthIdentifier() ?? $request->ip())),
+        ]);
+
         RateLimiter::for('register', fn (Request $request): array => [
             Limit::perHour(5)->by($request->ip()),
             Limit::perDay(20)->by($request->ip()),

@@ -6,13 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\RegisterUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\EmailVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    public function register(RegisterUserRequest $request)
+    public function register(RegisterUserRequest $request, EmailVerificationService $verification)
     {
         $validated = $request->validated();
 
@@ -35,9 +36,11 @@ class AuthController extends Controller
 
         $token = $user->createToken('mobile')->plainTextToken;
 
+        // The account works for /me, a new link and logout until the email is verified.
         return response()->json([
             'token' => $token,
             'user' => new UserResource($user),
+            'verification_email_sent' => $verification->sendLink($user),
         ], 201);
     }
 

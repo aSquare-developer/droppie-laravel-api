@@ -24,7 +24,7 @@ it('shows blade auth screens and registers a web session user', function () {
             'email' => 'mari@example.com',
             'password' => 'droppie-2026',
         ])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('verification.notice'));
 
     $this->assertAuthenticated();
     $this->assertDatabaseHas('users', ['email' => 'mari@example.com']);
