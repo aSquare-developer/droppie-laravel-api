@@ -48,6 +48,8 @@
                 </label>
                 <button class="primary-action" type="submit">Sign in</button>
             </form>
+
+            <p class="auth-footnote"><a class="text-action" href="{{ route('password.request') }}">Forgot password?</a></p>
         </section>
     </main>
 @endsection

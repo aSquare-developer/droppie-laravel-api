@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\GoogleAuthController;
+use App\Http\Controllers\Web\PasswordResetController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\RouteController;
 use App\Http\Controllers\Web\RouteReportController;
@@ -26,6 +27,16 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])
         ->middleware('throttle:register')
         ->name('register.store');
+
+    // The names password.request and password.reset are what Laravel's reset email links to.
+    Route::get('/forgot-password', [PasswordResetController::class, 'showRequestForm'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])
+        ->middleware('throttle:password-reset')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+        ->middleware('throttle:password-update')
+        ->name('password.update');
 
     Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])
         ->middleware('throttle:10,1')
