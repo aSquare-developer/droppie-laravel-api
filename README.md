@@ -255,7 +255,7 @@ Locally `MAIL_MAILER=log` writes every email to the log. Production sends over S
 
    The command shows the mailer, sender and recipient, and the server's error message if sending fails. In Gmail, "Show original" should read `SPF: PASS`, `DKIM: PASS` and `DMARC: PASS`.
 
-With mail working, the failure alerts to `ADMIN_ALERT_EMAIL` are delivered instead of logged, and password reset (#40) and email verification (#41) can be built.
+With mail working, the failure alerts to `ADMIN_ALERT_EMAIL` are delivered instead of logged, and password reset and email verification work.
 
 ## Passwords
 
@@ -281,6 +281,20 @@ Rate limits:
 - saving the new password: 10 attempts per minute per IP.
 
 It needs working mail; see [Mail](#mail).
+
+## Email Verification
+
+After registration (web or API) Droppie emails a link to `/email/verify/{id}/{hash}`. The link is signed, valid for 60 minutes, and works without signing in, so it can be opened on any device. It stops working if the account's email changes.
+
+Until the email is verified, the user can only:
+- on the web: see the "Verify your email" page (`/email/verify`), ask for a new link, sign out. Every other page redirects there;
+- through the API: `GET /api/me` (`user.email_verified_at` is `null`), `POST /api/email/verification-notification` for a new link, `POST /api/logout` and `/api/logout-all`. Every other endpoint answers `403 {"message": "Your email address is not verified."}`.
+
+`POST /api/register` still returns a token, plus `verification_email_sent` (false when the mail server failed; registration is not undone, the user asks for a new link). New links are limited to 2 per minute and 10 per hour per account.
+
+These also count as a verified email: signing in with Google (Google has verified it), and a password reset (the reset link proves the mailbox). So if someone registered with another person's address, the real owner takes the account over with "Forgot password?", which also signs the other person out everywhere.
+
+Accounts created before verification existed are not marked verified: on their next sign-in they get the same page and confirm their address once.
 
 ## API Tokens
 

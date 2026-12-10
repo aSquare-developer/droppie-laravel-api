@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\EmailVerificationController;
 use App\Http\Controllers\Web\GoogleAuthController;
 use App\Http\Controllers\Web\PasswordResetController;
 use App\Http\Controllers\Web\ProfileController;
@@ -46,7 +47,23 @@ Route::middleware('guest')->group(function () {
         ->name('oauth.google.callback');
 });
 
+// The link from the verification email. It does not need a session (it may be opened on another
+// device): the signature proves it came from our email. The name is what Laravel's email links to.
+Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+    ->middleware(['signed', 'throttle:6,1'])
+    ->whereNumber('id')
+    ->name('verification.verify');
+
 Route::middleware('auth')->group(function () {
+    // Signed in but not verified yet: only this page, a new link and signing out.
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])
+        ->middleware('throttle:verification-email')
+        ->name('verification.send');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+});
+
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/account', AccountController::class)->name('account');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -78,8 +95,6 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:reports')
         ->whereNumber('report')
         ->name('web.reports.pdf');
-
-    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });
 
 // Answers 404 to guests and non-admins alike, so the page does not reveal it exists.

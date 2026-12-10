@@ -50,7 +50,7 @@ it('ignores a role sent with web registration', function () {
         'email' => 'mari@example.com',
         'password' => 'droppie-2026',
         'role' => 'admin',
-    ])->assertRedirect(route('dashboard'));
+    ])->assertRedirect(route('verification.notice'));
 
     expect(User::query()->sole()->role)->toBe(UserRole::User);
 });

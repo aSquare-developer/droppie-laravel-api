@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RegisterUserRequest;
 use App\Models\User;
+use App\Services\EmailVerificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -48,7 +49,7 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(RegisterUserRequest $request): RedirectResponse
+    public function register(RegisterUserRequest $request, EmailVerificationService $verification): RedirectResponse
     {
         $validated = $request->validated();
 
@@ -72,9 +73,11 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()
-            ->route('dashboard')
-            ->with('success', 'Your Droppie account is ready.');
+        $redirect = redirect()->route('verification.notice');
+
+        return $verification->sendLink($user)
+            ? $redirect->with('success', 'Your Droppie account is ready. Check your email to verify it.')
+            : $redirect->withErrors(['email' => EmailVerificationController::NOT_SENT]);
     }
 
     public function logout(Request $request): RedirectResponse
