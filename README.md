@@ -225,6 +225,38 @@ LOG_LEVEL=warning
 
 Then run `php artisan config:cache`. Daily files are named `laravel-YYYY-MM-DD.log` in `storage/logs`, and files older than 14 days are deleted automatically.
 
+## Mail
+
+Locally `MAIL_MAILER=log` writes every email to the log. Production sends over SMTP with a mailbox on the project's own domain, so that SPF and DKIM pass and the email does not land in spam.
+
+1. **Create a mailbox** for the sender, for example `noreply@asquare.ee`, in the hosting control panel. Take the outgoing (SMTP) server, port and encryption from that mailbox's settings page.
+2. **Set the mailer** in the production `.env`, then run `php artisan config:cache`:
+
+   ```env
+   MAIL_MAILER=smtp
+   MAIL_HOST=<SMTP server from the mailbox settings>
+   MAIL_PORT=465                 # 465 = SSL/TLS, 587 = STARTTLS; leave MAIL_SCHEME empty
+   MAIL_USERNAME=noreply@asquare.ee
+   MAIL_PASSWORD=<mailbox password>
+   MAIL_FROM_ADDRESS=noreply@asquare.ee
+   MAIL_FROM_NAME=Droppie
+   ```
+
+   `MAIL_FROM_ADDRESS` must belong to the same domain as the mailbox; otherwise the server may refuse it, or receivers may mark it as spam.
+3. **Check the domain's DNS** in the control panel:
+   - **SPF:** one TXT record that includes the mail server;
+   - **DKIM:** turned on for the domain;
+   - **DMARC:** a TXT record at `_dmarc`, `v=DMARC1; p=none; rua=mailto:…` to start with.
+4. **Send a test email** from the server, to an address outside the domain (Gmail works well for this):
+
+   ```bash
+   php artisan mail:test you@gmail.com
+   ```
+
+   The command shows the mailer, sender and recipient, and the server's error message if sending fails. In Gmail, "Show original" should read `SPF: PASS`, `DKIM: PASS` and `DMARC: PASS`.
+
+With mail working, the failure alerts to `ADMIN_ALERT_EMAIL` are delivered instead of logged, and password reset (#40) and email verification (#41) can be built.
+
 ## Passwords
 
 Web and API registration share one policy (`Password::defaults()` in `AppServiceProvider`): at least 10 characters with letters and numbers. In production new passwords are also checked against Have I Been Pwned (only a hash prefix is sent; if the service is unreachable the check passes), so the server needs outbound HTTPS to `api.pwnedpasswords.com`. Existing passwords keep working.
