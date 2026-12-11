@@ -296,6 +296,48 @@ These also count as a verified email: signing in with Google (Google has verifie
 
 Accounts created before verification existed are not marked verified: on their next sign-in they get the same page and confirm their address once.
 
+## Database Backups
+
+`php artisan db:backup` runs every night at 02:47, with a Sentry Cron check-in like the other scheduled tasks. It writes a consistent dump of the whole database (one transaction, the app keeps running) to `storage/app/private/backups/droppie-YYYY-MM-DD-HHMMSS.sql.gz`:
+- outside the web root, readable only by the hosting account (`0600`);
+- on the server `storage/` is shared between releases, so backups survive deploys and rollbacks;
+- backups older than `BACKUP_KEEP_DAYS` (default 14) are deleted, but only after a new backup succeeded;
+- the password goes to `mariadb-dump` through a temporary option file, never on the command line;
+- a failed or cut-off dump leaves no file, fails the Cron check-in and emails `ADMIN_ALERT_EMAIL`.
+
+It uses `mariadb-dump` (or `mysqldump`) from the `PATH`; set `BACKUP_DUMP_BINARY` / `BACKUP_CLIENT_BINARY` if the tools live elsewhere. `BACKUP_PATH` moves the backups.
+
+These backups are on the same server as the database. They protect against mistakes and broken migrations, not against losing the server: keep the host's own backups on, and copy a backup elsewhere from time to time:
+
+```bash
+scp <user>@<server>:<app-path>-releases/shared/storage/app/private/backups/droppie-<date>.sql.gz .
+```
+
+### Testing a restore
+
+Create a second, empty database (for example `<db>_restore`) in the hosting panel, then on the server:
+
+```bash
+cd <app-path>
+php artisan db:backup                                         # a fresh backup, or use an existing one
+php artisan db:restore-test --database=<db>_restore           # newest backup
+php artisan db:restore-test droppie-<date>.sql.gz --database=<db>_restore --username=<db>_restore --fresh
+```
+
+The command loads the backup into that database and prints every table with its row count in the live database and in the restored copy; rows added after the backup show up as differences, a missing table fails the test. It refuses the live database, and a database that already has tables unless `--fresh` is given. `--username` is for a database with its own user (the password is asked). It only reads the live database.
+
+### Restoring after data loss
+
+1. Put the site into maintenance mode: `php artisan down`.
+2. Keep the current state first: `php artisan db:backup`.
+3. Load the chosen backup into the live database (this replaces its tables):
+
+   ```bash
+   gunzip -c storage/app/private/backups/droppie-<date>.sql.gz | mariadb -h <host> -u <user> -p <database>
+   ```
+
+4. `php artisan migrate --force` (only needed if the backup is older than the current release), then `php artisan up`.
+
 ## API Tokens
 
 Sanctum API tokens expire after `SANCTUM_TOKEN_EXPIRATION` minutes (default 30 days). Clients must log in again once a token has expired.

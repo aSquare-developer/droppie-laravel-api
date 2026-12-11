@@ -32,3 +32,9 @@ Schedule::command('queue:prune-failed --hours=720')
 
 // The database cache never deletes rows that are not read again; see PruneExpiredCache.
 Schedule::command('cache:prune-expired')->dailyAt('03:37');
+
+// Nightly database backup into storage/app/private/backups, kept for BACKUP_KEEP_DAYS; see README.
+Schedule::command('db:backup')
+    ->dailyAt('02:47')
+    ->withoutOverlapping(60)
+    ->sentryMonitor(checkInMargin: 30, maxRuntime: 20);
