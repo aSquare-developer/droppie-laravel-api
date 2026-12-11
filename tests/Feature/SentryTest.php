@@ -128,7 +128,7 @@ it('reports a rejected google request but not a route google cannot find', funct
 it('monitors the scheduled tasks with sentry crons', function () {
     $events = collect(app(Schedule::class)->events())->keyBy(fn ($event) => (string) $event->command);
 
-    foreach (['queue:work', 'routes:recover-stuck', 'sanctum:prune-expired', 'queue:prune-failed'] as $command) {
+    foreach (['queue:work', 'routes:recover-stuck', 'sanctum:prune-expired', 'queue:prune-failed', 'db:backup'] as $command) {
         $event = $events->first(fn ($event, string $key): bool => str_contains($key, $command));
         $before = (new ReflectionProperty($event, 'beforeCallbacks'))->getValue($event);
 
