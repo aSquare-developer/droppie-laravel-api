@@ -424,8 +424,10 @@ A deploy (`deploy/release.sh`) runs these steps:
 
 1. Unpack the release and link the shared files.
 2. Run `migrate` and `optimize` in the new release while the old one keeps serving.
-3. Switch the symlink atomically.
-4. Run `queue:restart`.
+3. Copy the previous release's hashed assets (`public/build/assets`) into the new one, so pages rendered by the old code still find their CSS and JS.
+4. Switch the symlink atomically.
+5. Run `queue:restart`.
+6. Clear PHP's OPcache (`deploy/reset-opcache.sh`, also run after a rollback).
 
 If any step before the switch fails, the new release is deleted and the old one stays live. Maintenance mode is used only when there are pending migrations, and only while they run. If `/up` fails after the switch, the workflow switches back to the previous release by itself.
 
@@ -438,7 +440,13 @@ bash ~/.droppie-deploy/rollback.sh /path/to/DEPLOY_PATH <release>  # a specific 
 
 Database migrations are not rolled back, so keep migrations backward compatible (add first, remove in a later release).
 
-After a switch, PHP may serve the previous release for up to about two minutes, which is PHP's realpath cache. The old release stays on disk, so this is harmless.
+After a switch, PHP may keep serving the previous release. OPcache keys `public/index.php` by its symlinked path, while `__DIR__` inside the compiled file is the resolved release directory. A PHP worker that recompiles the file while its realpath cache still points at the old release (`realpath_cache_ttl`, 120 s on the host) keeps the old directory until PHP restarts.
+
+`deploy/reset-opcache.sh` fixes this. It waits for the realpath caches to expire, then calls `opcache_reset()` from a one-off, randomly named file in `public/` and deletes that file. This adds about two minutes to every deploy and rollback. To clear the cache by hand:
+
+```bash
+bash ~/.droppie-deploy/reset-opcache.sh /path/to/DEPLOY_PATH https://your-site 0
+```
 
 The first deploy converts an existing plain `DEPLOY_PATH` directory into this layout by itself. It copies `.env`, `storage` and `public/.well-known` into `shared/` and keeps the old directory as `releases/00000000000000-legacy`, so it is also the rollback target if that first release fails its health check.
 
