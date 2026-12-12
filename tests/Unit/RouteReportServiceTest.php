@@ -30,6 +30,7 @@ it('builds sequential odometer readings from the starting mileage', function () 
         [
             'route_id' => 1,
             'date' => '2026-06-01',
+            'travel_mode' => 'drive',
             'start_address' => 'Tallinn',
             'end_address' => 'Maardu',
             'distance_km' => 12.34,
@@ -39,6 +40,7 @@ it('builds sequential odometer readings from the starting mileage', function () 
         [
             'route_id' => 2,
             'date' => '2026-06-02',
+            'travel_mode' => 'drive',
             'start_address' => 'Maardu',
             'end_address' => 'Maardu port',
             'distance_km' => 0.06,

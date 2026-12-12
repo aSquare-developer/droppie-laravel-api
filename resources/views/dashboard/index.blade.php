@@ -13,6 +13,8 @@
         $distanceLabel = fn ($value) => blank($value) ? 'Not available' : number_format((float) $value, 1, '.', ',').' km';
         $editingStart = $editingRoute?->startAddress;
         $editingEnd = $editingRoute?->endAddress;
+        // An edited route keeps the mode it was created with; new routes use the profile's.
+        $formTravelMode = $editingRoute?->travel_mode ?? $user->profile?->travel_mode ?? \App\Enums\TravelMode::Drive;
     @endphp
 
     @unless ($user->activeVehicle)
@@ -103,6 +105,13 @@
                         <span>Trip date</span>
                         <input name="started_at" type="date" required value="{{ old('started_at', $editingRoute?->started_at?->toDateString() ?? $defaultTripDate) }}">
                     </label>
+
+                    <p class="travel-mode-note" data-travel-mode="{{ $formTravelMode->value }}">
+                        Travel mode: <strong>{{ $formTravelMode->label() }}</strong>
+                        @unless ($editingRoute)
+                            &middot; <a class="text-action" href="{{ route('account') }}">Change</a>
+                        @endunless
+                    </p>
 
                     <button class="primary-action" type="submit">{{ $editingRoute ? 'Save' : 'Add route' }}</button>
                 </form>

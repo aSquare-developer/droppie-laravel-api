@@ -92,6 +92,11 @@
             text-align: right;
         }
 
+        .mode {
+            color: #555;
+            font-size: 0.9em;
+        }
+
         .distance {
             width: 14%;
             text-align: right;
@@ -106,6 +111,10 @@
     </style>
 </head>
 <body>
+    @php
+        $carKm = collect($report->rows)->filter(fn ($row) => ($row['travel_mode'] ?? 'drive') === 'drive')->sum('distance_km');
+        $otherModeKm = collect($report->rows)->sum('distance_km') - $carKm;
+    @endphp
     <h1>Trip Log</h1>
 
     <div class="subtitle">
@@ -125,13 +134,16 @@
             </td>
             <td>
                 <span class="summary-label">Vehicle</span>
-                <strong>{{ $report->vehicle_snapshot['registration_number'] }}</strong><br>
+                <strong>{{ $report->vehicle_snapshot['registration_number'] ?: 'Not specified' }}</strong><br>
                 {{ $report->vehicle_snapshot['make_model'] ?: 'Make and model not specified' }}
             </td>
             <td>
                 <span class="summary-label">Summary</span>
                 {{ count($report->rows) }} trips<br>
                 {{ number_format($report->total_distance_km, 1, '.', ' ') }} km
+                @if ($otherModeKm > 0 && $carKm > 0)
+                    <br>by car {{ number_format($carKm, 1, '.', ' ') }} km
+                @endif
             </td>
         </tr>
     </table>
@@ -153,9 +165,13 @@
                     <td class="address">
                         {{ $row['start_address'] }}<br>
                         &rarr; {{ $row['end_address'] }}
+                        @if (($row['travel_mode'] ?? 'drive') !== 'drive')
+                            <br><span class="mode">{{ \App\Enums\TravelMode::tryFrom($row['travel_mode'])?->label() }}</span>
+                        @endif
                     </td>
-                    <td class="reading">{{ number_format($row['odometer_start_km'], 1, '.', ' ') }}</td>
-                    <td class="reading">{{ number_format($row['odometer_end_km'], 1, '.', ' ') }}</td>
+                    {{-- Only car trips have odometer readings. --}}
+                    <td class="reading">{{ isset($row['odometer_start_km']) ? number_format($row['odometer_start_km'], 1, '.', ' ') : '–' }}</td>
+                    <td class="reading">{{ isset($row['odometer_end_km']) ? number_format($row['odometer_end_km'], 1, '.', ' ') : '–' }}</td>
                     <td class="distance">{{ number_format($row['distance_km'], 1, '.', ' ') }}</td>
                 </tr>
             @empty

@@ -14,7 +14,7 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): View
     {
-        $user = $request->user()->loadMissing('activeVehicle');
+        $user = $request->user()->loadMissing(['activeVehicle', 'profile']);
         $search = mb_substr(trim((string) $request->query('search', '')), 0, 255);
 
         $routes = $user->routes();

@@ -78,7 +78,7 @@
                                     <td data-label="Period">{{ $report->period_from->format('d.m.Y') }} – {{ $report->period_to->format('d.m.Y') }}</td>
                                     <td data-label="Vehicle">{{ $report->vehicle_snapshot['registration_number'] ?? '—' }}</td>
                                     <td data-label="Distance" class="numeric">{{ $kmLabel($report->total_distance_km) }}</td>
-                                    <td data-label="Odometer" class="numeric">{{ number_format($report->odometer_start_km, 1, '.', ' ') }} → {{ number_format($report->odometer_end_km, 1, '.', ' ') }}</td>
+                                    <td data-label="Odometer" class="numeric">@if ($report->odometer_start_km === null) – @else{{ number_format($report->odometer_start_km, 1, '.', ' ') }} → {{ number_format($report->odometer_end_km, 1, '.', ' ') }}@endif</td>
                                     <td data-label="Generated">{{ $report->generated_at->format('d.m.Y H:i') }}</td>
                                     <td class="actions">
                                         <a class="ghost-action" href="{{ route('web.reports.pdf', $report) }}">Download</a>

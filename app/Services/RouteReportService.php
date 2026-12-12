@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DistanceStatus;
+use App\Enums\TravelMode;
 use App\Models\TripReport;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -32,7 +33,12 @@ class RouteReportService
                 return $existing;
             }
 
-            $this->validateTripLog($user, $vehicle);
+            if ($vehicle === null) {
+                throw ValidationException::withMessages([
+                    'profile' => 'Add the vehicle registration number to the profile.',
+                ]);
+            }
+
             $this->ensureFollowsLatestReport($vehicle, $from);
 
             $routes = $user
@@ -45,6 +51,8 @@ class RouteReportService
                 ->orderBy('started_at')
                 ->orderBy('id')
                 ->get();
+
+            $this->validateTripLog($user, $vehicle, $routes);
 
             $rows = $this->buildTripLogRows($routes, $vehicle->odometer_km);
             $endingOdometer = $this->getEndingOdometer($rows, $vehicle->odometer_km);
@@ -72,7 +80,7 @@ class RouteReportService
                 'generated_at' => now(),
             ]);
 
-            if ($rows->isNotEmpty()) {
+            if ($vehicle->odometer_km !== null && (float) $vehicle->odometer_km !== $endingOdometer) {
                 $vehicle->update(['odometer_km' => $endingOdometer]);
             }
 
@@ -136,47 +144,65 @@ class RouteReportService
         }
     }
 
-    public function buildTripLogRows(Collection $routes, float $initialOdometer): Collection
+    /**
+     * Every trip is a row; only car trips have odometer readings and move the odometer.
+     */
+    public function buildTripLogRows(Collection $routes, ?float $initialOdometer): Collection
     {
-        $odometer = round($initialOdometer, 1);
+        $odometer = round((float) $initialOdometer, 1);
 
         return $routes->map(function ($route) use (&$odometer): array {
-            $startOdometer = $odometer;
-            $odometer = round($startOdometer + (float) $route->distance_km, 1);
-
-            return [
+            $mode = $route->travel_mode ?? TravelMode::Drive;
+            $row = [
                 'route_id' => $route->id,
                 'date' => $route->started_at->toDateString(),
+                'travel_mode' => $mode->value,
                 'start_address' => $route->startAddress?->formatted_address,
                 'end_address' => $route->endAddress?->formatted_address,
                 'distance_km' => (float) $route->distance_km,
-                'odometer_start_km' => $startOdometer,
-                'odometer_end_km' => $odometer,
+                'odometer_start_km' => null,
+                'odometer_end_km' => null,
             ];
+
+            if ($mode->usesCar()) {
+                $row['odometer_start_km'] = $odometer;
+                $odometer = round($odometer + (float) $route->distance_km, 1);
+                $row['odometer_end_km'] = $odometer;
+            }
+
+            return $row;
         });
     }
 
-    public function getEndingOdometer(Collection $tripLogRows, float $initialOdometer): float
+    public function getEndingOdometer(Collection $tripLogRows, ?float $initialOdometer): ?float
     {
-        $lastRow = $tripLogRows->last();
+        $lastCarRow = $tripLogRows->last(fn (array $row): bool => $row['odometer_end_km'] !== null);
 
-        return (float) ($lastRow['odometer_end_km'] ?? round($initialOdometer, 1));
+        if ($lastCarRow !== null) {
+            return (float) $lastCarRow['odometer_end_km'];
+        }
+
+        return $initialOdometer === null ? null : round($initialOdometer, 1);
     }
 
-    private function validateTripLog(User $user, ?Vehicle $vehicle): void
+    /**
+     * The vehicle details are only needed when the period has car trips.
+     */
+    private function validateTripLog(User $user, Vehicle $vehicle, Collection $routes): void
     {
         $user->loadMissing('profile');
         $errors = [];
+        $hasCarTrips = $routes->contains(fn ($route): bool => ($route->travel_mode ?? TravelMode::Drive)->usesCar());
 
         if (blank($user->profile?->last_name)) {
             $errors['profile'][] = 'Add the driver last name to the profile.';
         }
 
-        if (! $vehicle || blank($vehicle->registration_number)) {
+        if ($hasCarTrips && blank($vehicle->registration_number)) {
             $errors['profile'][] = 'Add the vehicle registration number to the profile.';
         }
 
-        if (! $vehicle || $vehicle->odometer_km === null) {
+        if ($hasCarTrips && $vehicle->odometer_km === null) {
             $errors['profile'][] = 'Add the current vehicle mileage to the profile.';
         }
 

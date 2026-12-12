@@ -1395,6 +1395,24 @@ input[data-address-state="invalid"] {
     font-weight: 850;
 }
 
+.mode-pill {
+    display: inline-flex;
+    min-height: 22px;
+    align-items: center;
+    border-radius: 999px;
+    padding: 0 8px;
+    background: var(--surface-soft);
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 750;
+}
+
+.travel-mode-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.86rem;
+}
+
 /* Completed is the normal state, so it needs no badge. */
 .status-completed .status-pill {
     display: none;

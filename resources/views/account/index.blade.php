@@ -8,7 +8,7 @@
             <div class="section-title">
                 <div>
                     <h2>Profile</h2>
-                    <p>Driver and vehicle details used for trips and PDF reports.</p>
+                    <p>Driver, travel and vehicle details used for trips and PDF reports.</p>
                 </div>
             </div>
             <form method="POST" action="{{ route('profile.update') }}" class="stacked-form profile-form">
@@ -44,6 +44,15 @@
                         <span>City</span>
                         <input name="city" type="text" autocomplete="address-level2" maxlength="100" value="{{ old('city', $profile?->city) }}">
                         <small class="field-hint">Address suggestions prefer this country and places near this city.</small>
+                    </label>
+                    <label>
+                        <span>Travel mode</span>
+                        <select name="travel_mode" required>
+                            @foreach (\App\Enums\TravelMode::cases() as $mode)
+                                <option value="{{ $mode->value }}" @selected(old('travel_mode', ($profile?->travel_mode ?? \App\Enums\TravelMode::Drive)->value) === $mode->value)>{{ $mode->label() }}</option>
+                            @endforeach
+                        </select>
+                        <small class="field-hint">Routes you add are calculated for this mode. Only car trips move the vehicle mileage.</small>
                     </label>
                     <label>
                         <span>Vehicle registration number</span>

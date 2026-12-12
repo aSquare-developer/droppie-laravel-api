@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DistanceStatus;
+use App\Enums\TravelMode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,9 +26,17 @@ class Route extends Model
         });
     }
 
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'travel_mode' => 'drive',
+    ];
+
     protected $fillable = [
         'user_id',
         'vehicle_id',
+        'travel_mode',
         'start_address_id',
         'end_address_id',
         'started_at',
@@ -41,6 +50,7 @@ class Route extends Model
         return [
             'started_at' => 'date',
             'distance_status' => DistanceStatus::class,
+            'travel_mode' => TravelMode::class,
         ];
     }
 

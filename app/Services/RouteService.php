@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DistanceStatus;
+use App\Enums\TravelMode;
 use App\Exceptions\AddressLookupException;
 use App\Exceptions\InvalidAddressException;
 use App\Jobs\CalculateRouteDistance;
@@ -23,11 +24,14 @@ class RouteService
 
     public function createRoute(User $user, array $data): Route
     {
+        // Every route belongs to the user's trip log (the active vehicle record), whatever the mode,
+        // so PDF reports and their sequence stay one per vehicle record. Only car trips move the odometer.
         $vehicle = $user->requireActiveVehicle();
 
         $route = $user->routes()->create([
             ...Arr::only($data, ['started_at']),
             'vehicle_id' => $vehicle->id,
+            'travel_mode' => $user->profile?->travel_mode ?? TravelMode::Drive,
             'start_address_id' => $this->resolveAddress($user, 'start', $data['start_place_id'], $data['start_address_session_token'] ?? null)->id,
             'end_address_id' => $this->resolveAddress($user, 'end', $data['end_place_id'], $data['end_address_session_token'] ?? null)->id,
             'distance_status' => DistanceStatus::Pending,
