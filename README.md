@@ -365,6 +365,23 @@ GRANT ALL ON droppie_test.* TO 'droppie'@'127.0.0.1';
 
 The test suite wipes this database on every run, so never point it at a database with real data.
 
+### Browser tests
+
+The dashboard JavaScript (`resources/js/app.js`) is tested in Chromium with Playwright (`tests/Browser`):
+- a queued route finishing updates its card, the totals and Edit/Delete without a reload, and what is typed in the route form stays;
+- address autocomplete shows suggestions and marks the chosen address valid, and the form is not sent without chosen addresses;
+- the theme toggle cycles Auto → Light → Dark and is remembered;
+- deleting a route asks for confirmation.
+
+```bash
+npm ci
+npx playwright install chromium   # once
+npm run build
+npm run test:browser
+```
+
+The tests start PHP's built-in server on port 8011 against the same `droppie_test` database (`DB_*` variables override it) and reset it with `Database\Seeders\BrowserTestSeeder` before each test, so don't run them at the same time as Pest. No queue worker runs, so a seeded route stays queued until the test finishes it. Google is faked at the app's own `/addresses/*` endpoints. CI runs them as the separate "Browser tests" job and keeps the Playwright report of a failed run for 7 days.
+
 ## Production Deployment
 
 Pushes to `main` run tests, build a production release, and deploy it through `.github/workflows/deploy-production.yml`.
