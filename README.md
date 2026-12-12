@@ -307,7 +307,12 @@ Accounts created before verification existed are not marked verified: on their n
 
 It uses `mariadb-dump` (or `mysqldump`) from the `PATH`; set `BACKUP_DUMP_BINARY` / `BACKUP_CLIENT_BINARY` if the tools live elsewhere. `BACKUP_PATH` moves the backups.
 
-These backups are on the same server as the database. They protect against mistakes and broken migrations, not against losing the server: keep the host's own backups on, and copy a backup elsewhere from time to time:
+These backups are on the same server as the database. They protect against mistakes and broken migrations, not against losing the server. For that the host's own backups count:
+
+- **Zone.ee** backs up the production database every day (the run starts about 02:10 UTC and ends between 02:50 and 05:30 UTC) and keeps each backup for **14 days**. Both are shown, and the retention can be changed, in the Zone control panel under the database's backups ("Varukoopiad"); a backup is restored from there too.
+- Checked on 2026-12-12: the daily Zone runs all finished with `success`, and a `db:backup` file was restored with `db:restore-test` into a separate database, all 18 tables and row counts matching.
+
+Copy a backup off the server from time to time as well:
 
 ```bash
 scp <user>@<server>:<app-path>-releases/shared/storage/app/private/backups/droppie-<date>.sql.gz .
@@ -315,7 +320,7 @@ scp <user>@<server>:<app-path>-releases/shared/storage/app/private/backups/dropp
 
 ### Testing a restore
 
-Create a second, empty database (for example `<db>_restore`) in the hosting panel, then on the server:
+Create a second, empty database (for example `<db>_restore`) in the hosting panel, then on the server (delete that database afterwards, or rerun with `--fresh`: it holds a full copy of the user data):
 
 ```bash
 cd <app-path>
