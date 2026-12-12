@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\TravelMode;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,7 @@ class UpdateProfileRequest extends FormRequest
             'last_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'email' => ['prohibited'],
             'company_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'travel_mode' => ['sometimes', 'required', Rule::enum(TravelMode::class)],
             'car_registration_number' => ['sometimes', 'nullable', 'string', 'max:50'],
             'car_make_model' => ['sometimes', 'nullable', 'string', 'max:255'],
             'car_mileage' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999999.9'],

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\TravelMode;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -25,6 +26,7 @@ class UserResource extends JsonResource
             'email_verified_at' => $this->email_verified_at,
             'role' => $this->role?->value,
             'company_name' => $profile?->company_name,
+            'travel_mode' => ($profile?->travel_mode ?? TravelMode::Drive)->value,
             'country' => $profile?->country,
             'country_code' => $profile?->country_code,
             'city' => $profile?->city,

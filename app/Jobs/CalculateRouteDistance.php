@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\DistanceStatus;
+use App\Enums\TravelMode;
 use App\Exceptions\GoogleRouteException;
 use App\Models\Route;
 use App\Services\FailureAlerter;
@@ -60,6 +61,7 @@ class CalculateRouteDistance implements ShouldQueue
                 $this->route->endAddress->formatted_address,
                 $this->route->startAddress->place_id,
                 $this->route->endAddress->place_id,
+                $this->route->travel_mode ?? TravelMode::Drive,
             );
         } catch (GoogleRouteException $exception) {
             if ($exception->isRetryable()) {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\TravelMode;
 use App\Exceptions\GoogleRouteException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -24,14 +25,16 @@ class GoogleRouteService
         string $startAddress,
         string $endAddress,
         ?string $startPlaceId = null,
-        ?string $endPlaceId = null
+        ?string $endPlaceId = null,
+        TravelMode $mode = TravelMode::Drive,
     ): float {
 
         $cacheKey = $this->makeDistanceCacheKey(
             $startAddress,
             $endAddress,
             $startPlaceId,
-            $endPlaceId
+            $endPlaceId,
+            $mode,
         );
 
         $cachedDistance = Cache::get($cacheKey);
@@ -47,7 +50,8 @@ class GoogleRouteService
             $startAddress,
             $endAddress,
             $startPlaceId,
-            $endPlaceId
+            $endPlaceId,
+            $mode,
         );
 
         Cache::put($cacheKey, $distanceKm, now()->addDays(7));
@@ -58,8 +62,9 @@ class GoogleRouteService
     private function fetchDistanceFromGoogle(
         string $startAddress,
         string $endAddress,
-        ?string $startPlaceId = null,
-        ?string $endPlaceId = null
+        ?string $startPlaceId,
+        ?string $endPlaceId,
+        TravelMode $mode,
     ): float {
         $apiKey = config('services.google.routes_api_key');
 
@@ -89,7 +94,7 @@ class GoogleRouteService
                 ->post(self::ENDPOINT, [
                     'origin' => $this->waypoint($startAddress, $startPlaceId),
                     'destination' => $this->waypoint($endAddress, $endPlaceId),
-                    'travelMode' => 'DRIVE',
+                    'travelMode' => $mode->googleTravelMode(),
                 ])
                 // With a single attempt, retry() hands back a failed response instead of
                 // throwing, which would otherwise be read as "no route" below.
@@ -126,7 +131,7 @@ class GoogleRouteService
 
             throw new GoogleRouteException(
                 GoogleRouteException::NO_ROUTE,
-                'No drivable route was found between the selected addresses.'
+                $mode->noRouteMessage()
             );
         }
 
@@ -173,8 +178,9 @@ class GoogleRouteService
     private function makeDistanceCacheKey(
         string $startAddress,
         string $endAddress,
-        ?string $startPlaceId = null,
-        ?string $endPlaceId = null
+        ?string $startPlaceId,
+        ?string $endPlaceId,
+        TravelMode $mode,
     ): string {
         $start = Str::of($startAddress)
             ->lower()
@@ -186,6 +192,9 @@ class GoogleRouteService
             ->squish()
             ->toString();
 
-        return 'routes:distance:'.sha1(($startPlaceId ?: $start).'|'.($endPlaceId ?: $end));
+        // Car distances keep their old keys, so the cache filled before travel modes stays valid.
+        $suffix = $mode === TravelMode::Drive ? '' : '|'.$mode->value;
+
+        return 'routes:distance:'.sha1(($startPlaceId ?: $start).'|'.($endPlaceId ?: $end).$suffix);
     }
 }

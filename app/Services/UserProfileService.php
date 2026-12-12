@@ -20,7 +20,7 @@ class UserProfileService
     public function update(User $user, array $data): User
     {
         return DB::transaction(function () use ($user, $data): User {
-            $profileData = Arr::only($data, ['last_name', 'company_name', 'city']);
+            $profileData = Arr::only($data, ['last_name', 'company_name', 'travel_mode', 'city']);
 
             if (array_key_exists('country_code', $data)) {
                 $code = $data['country_code'] === null ? null : strtoupper($data['country_code']);

@@ -10,7 +10,7 @@ Test application: [https://droppie.asquare.ee/](https://droppie.asquare.ee/)
 - Google OAuth sign-in
 - Google Places address autocomplete and validation
 - Optional Google Address Validation API verification
-- Asynchronous route distance calculation
+- Asynchronous route distance calculation by car, scooter or bicycle, or on foot
 - Reusable normalized address records
 - Route filtering, profile management, and PDF reports
 
@@ -95,6 +95,14 @@ The address catalog is shared only for `place_id` deduplication. Autocomplete hi
 The profile has a country (ISO code, chosen from a list) and a home city. When the city is saved, its coordinates are looked up once with Places "Find Place" (same Places API key). Suggestions from Google then prefer that country (`region`) and places within 50 km of the city (`location`/`radius`); `GOOGLE_PLACES_COUNTRY` still restricts them. If the city cannot be found, the profile is saved without the city bias.
 
 Autocomplete lists the user's matching history first (marked "Recent") and asks Google Places only when the history has fewer than five matches; Google results already in the history are skipped. If Google is unavailable, the history matches are still returned.
+
+## Travel Modes
+
+The profile has a travel mode: **Car** (default), **Scooter or bicycle**, or **On foot**. New routes are calculated by Google Routes for that mode (`DRIVE`, `BICYCLE`, `WALK`; scooters ride where bicycles do), and every route keeps the mode it was created with, so changing the profile never changes old trips. An edited route is recalculated in its own mode. Distances are cached per mode.
+
+PDF reports list every trip. Car trips have odometer readings and move the vehicle mileage; other trips show "–" and their mode under the addresses, and the summary adds the car kilometres when both kinds are in the period. The vehicle registration number and mileage are only required when the period has car trips.
+
+The API returns `travel_mode` (`drive`, `bicycle`, `walk`) on the user (`GET /api/me`, `PATCH /api/profile` accepts it) and on routes.
 
 ## Trip Reports and Mileage
 

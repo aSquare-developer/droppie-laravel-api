@@ -21,6 +21,9 @@
         <div class="route-meta">
             {{-- Only unusual states get a badge; completed routes just show their distance. --}}
             <span class="status-pill" data-route-status-label>{{ $statusLabels[$status] ?? $status }}</span>
+            @if ($route->travel_mode && ! $route->travel_mode->usesCar())
+                <span class="mode-pill">{{ $route->travel_mode->label() }}</span>
+            @endif
             <strong data-route-distance-label>{{ $distanceLabel($route->distance_km) }}</strong>
         </div>
 
