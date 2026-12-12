@@ -153,13 +153,13 @@ jobs:
         run: |
           set -euo pipefail
           # The deploy scripts ship inside the release itself.
-          tar -xzf release.tar.gz ./deploy/release.sh ./deploy/rollback.sh
+          tar -xzf release.tar.gz ./deploy/release.sh ./deploy/rollback.sh ./deploy/reset-opcache.sh
 
           # A private directory in the deploy user's home: /tmp may be shared on the host.
           # shellcheck disable=SC2086
           ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p -m 700 .droppie-deploy && chmod 700 .droppie-deploy"
           # shellcheck disable=SC2086
-          scp $SSH_OPTS -P "$DEPLOY_PORT" release.tar.gz deploy/release.sh deploy/rollback.sh \
+          scp $SSH_OPTS -P "$DEPLOY_PORT" release.tar.gz deploy/release.sh deploy/rollback.sh deploy/reset-opcache.sh \
             "$DEPLOY_USER@$DEPLOY_HOST:.droppie-deploy/"
 
       - name: Activate release
@@ -175,6 +175,17 @@ jobs:
           # shellcheck disable=SC2086
           ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
             bash .droppie-deploy/release.sh "$DEPLOY_PATH" .droppie-deploy/release.tar.gz "$release_name" "$KEEP_RELEASES"
+
+      - name: Reset PHP OPcache
+        # PHP workers can keep running the previous release after the symlink switch; see
+        # deploy/reset-opcache.sh. Takes about two minutes (the host's realpath cache lifetime).
+        if: ${{ env.PRODUCTION_URL != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            bash .droppie-deploy/reset-opcache.sh "$DEPLOY_PATH" "$PRODUCTION_URL"
 
       - name: Check application health
         id: health
@@ -235,10 +246,21 @@ jobs:
           # shellcheck disable=SC2086
           ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p -m 700 .droppie-deploy && chmod 700 .droppie-deploy"
           # shellcheck disable=SC2086
-          scp $SSH_OPTS -P "$DEPLOY_PORT" deploy/rollback.sh "$DEPLOY_USER@$DEPLOY_HOST:.droppie-deploy/rollback.sh"
+          scp $SSH_OPTS -P "$DEPLOY_PORT" deploy/rollback.sh deploy/reset-opcache.sh "$DEPLOY_USER@$DEPLOY_HOST:.droppie-deploy/"
           # shellcheck disable=SC2086
           ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
             bash .droppie-deploy/rollback.sh "$DEPLOY_PATH" "$TARGET_RELEASE"
+
+      - name: Reset PHP OPcache
+        # PHP workers can keep running the previous release after the symlink switch; see
+        # deploy/reset-opcache.sh. Takes about two minutes (the host's realpath cache lifetime).
+        if: ${{ env.PRODUCTION_URL != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            bash .droppie-deploy/reset-opcache.sh "$DEPLOY_PATH" "$PRODUCTION_URL"
 
       - name: Check application health
         if: ${{ env.PRODUCTION_URL != '' }}

@@ -115,6 +115,12 @@ fi
 php artisan migrate --force
 php artisan optimize
 
+# Keep the previous release's hashed assets: pages rendered before the switch (browser caches,
+# PHP workers still on the old release until OPcache is cleared) keep finding their CSS and JS.
+if [[ -d "$APP_PATH/public/build/assets" && -d "$NEW/public/build/assets" ]]; then
+    cp -an "$APP_PATH/public/build/assets/." "$NEW/public/build/assets/" 2>/dev/null || true
+fi
+
 log "Switching to $RELEASE_NAME."
 trap - ERR
 if [[ "$LEGACY" == 1 ]]; then
