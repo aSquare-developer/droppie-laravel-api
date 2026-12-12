@@ -24,8 +24,8 @@
                 @foreach ($navItems as $item)
                     <a
                         href="{{ route($item['route']) }}"
-                        @class(['nav-link', 'is-active' => request()->routeIs($item['route'])])
-                        @if (request()->routeIs($item['route'])) aria-current="page" @endif
+                        @class(['nav-link', 'is-active' => request()->routeIs($item['route'], $item['route'].'.*')])
+                        @if (request()->routeIs($item['route'], $item['route'].'.*')) aria-current="page" @endif
                     >{{ $item['label'] }}</a>
                 @endforeach
             </nav>
