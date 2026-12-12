@@ -45,7 +45,7 @@
 
     <div class="admin-grid">
         <section class="panel-section">
-            <div class="section-title"><h2>Users</h2></div>
+            <div class="section-title"><h2>Users</h2><a class="text-action" href="{{ route('admin.users') }}">All users</a></div>
             <table class="admin-table">
                 <tbody>
                     <tr><th scope="row">Total</th><td class="numeric">{{ $n($users['total']) }}</td></tr>

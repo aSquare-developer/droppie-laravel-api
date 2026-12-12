@@ -187,12 +187,19 @@ php artisan users:set-role mari@example.com user
 
 The command refuses to take the admin role from the last admin, so make another user admin first. `GET /api/me` shows the role read-only.
 
-Admins see an **Admin** link in the top menu. `/admin` answers 404 to everyone else, guests included. It shows aggregate figures only, cached for 5 minutes:
+Admins see an **Admin** link in the top menu. `/admin` and `/admin/users` answer 404 to everyone else, guests included. The overview shows aggregate figures, cached for 5 minutes:
 
 - users: total, new, active (by `last_active_at`, updated at most every 5 minutes per user), per role, signed in with Google, and the emails of admins and moderators;
 - routes by period and distance status; stored addresses and the 10 most used ones (address and count only);
 - PDF reports, cached route distances, queue and failed jobs;
 - Google API requests per service today and this month from `api_usage_daily`, the distance cache hit rate, and a warning above 8 000 Routes requests a month (the free Compute Routes Essentials tier is 10 000).
+
+**Users** (`/admin/users`, linked from the overview) lists the registered accounts, 25 per page:
+- name, email (with a "not verified" mark), role, and sign-in method (Google or password);
+- registration date and last activity (Tallinn time; `last_active_at` is updated at most every 5 minutes, "Never" for accounts that were not active since tracking started);
+- the number of routes.
+
+The list is sorted by last activity (default) or by registration date, and can be searched by email, first name or last name.
 
 Every real request to Google Routes, Places (Autocomplete, Details, Find Place) and Address Validation is counted per day; distance cache hits are counted as `routes_cache_hit`. A failed count is only logged and never breaks the request.
 

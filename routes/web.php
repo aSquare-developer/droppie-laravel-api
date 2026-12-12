@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\AccountController;
 use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AdminController;
+use App\Http\Controllers\Web\AdminUserController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\EmailVerificationController;
@@ -100,4 +101,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // Answers 404 to guests and non-admins alike, so the page does not reveal it exists.
 Route::middleware('admin')->group(function () {
     Route::get('/admin', AdminController::class)->name('admin');
+    Route::get('/admin/users', AdminUserController::class)->name('admin.users');
 });
