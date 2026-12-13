@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\AccountController;
 use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AdminController;
+use App\Http\Controllers\Web\AdminSupportController;
 use App\Http\Controllers\Web\AdminUserController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\RouteController;
 use App\Http\Controllers\Web\RouteReportController;
 use App\Http\Controllers\Web\RouteStatusController;
+use App\Http\Controllers\Web\SupportController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -96,10 +98,46 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:reports')
         ->whereNumber('report')
         ->name('web.reports.pdf');
+
+    // Support: a user reaches only their own threads; others answer 404 (SupportThreadPolicy).
+    Route::get('/support', [SupportController::class, 'index'])->name('support');
+    Route::post('/support', [SupportController::class, 'store'])
+        ->middleware('throttle:support-thread')
+        ->name('support.store');
+    Route::get('/support/{thread}', [SupportController::class, 'show'])
+        ->whereNumber('thread')
+        ->can('view', 'thread')
+        ->name('support.show');
+    Route::post('/support/{thread}/messages', [SupportController::class, 'storeMessage'])
+        ->whereNumber('thread')
+        ->middleware('throttle:support-message')
+        ->can('reply', 'thread')
+        ->name('support.messages.store');
 });
 
 // Answers 404 to guests and non-admins alike, so the page does not reveal it exists.
 Route::middleware('admin')->group(function () {
     Route::get('/admin', AdminController::class)->name('admin');
     Route::get('/admin/users', AdminUserController::class)->name('admin.users');
+});
+
+// Support messages for moderators and admins; 404 for everyone else, like the admin pages.
+Route::middleware('staff')->prefix('admin/messages')->name('admin.messages')->group(function () {
+    Route::get('/', [AdminSupportController::class, 'index']);
+    Route::get('/{thread}', [AdminSupportController::class, 'show'])
+        ->whereNumber('thread')
+        ->can('staffView', 'thread')
+        ->name('.show');
+    Route::post('/{thread}/messages', [AdminSupportController::class, 'reply'])
+        ->whereNumber('thread')
+        ->can('staffReply', 'thread')
+        ->name('.reply');
+    Route::post('/{thread}/close', [AdminSupportController::class, 'close'])
+        ->whereNumber('thread')
+        ->can('close', 'thread')
+        ->name('.close');
+    Route::post('/{thread}/reopen', [AdminSupportController::class, 'reopen'])
+        ->whereNumber('thread')
+        ->can('reopen', 'thread')
+        ->name('.reopen');
 });

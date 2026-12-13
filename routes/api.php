@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RouteController;
 use App\Http\Controllers\Api\RouteReportController;
+use App\Http\Controllers\Api\SupportController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
@@ -36,4 +37,16 @@ Route::middleware(['auth:sanctum', 'verified'])->group(function () {
         ->middlewareFor(['store', 'update'], 'throttle:route-write');
     Route::post('/reports/routes/pdf', [RouteReportController::class, 'download'])
         ->middleware('throttle:reports');
+
+    // The user's side of support; other users' threads answer 404 (SupportThreadPolicy).
+    Route::get('/support/threads', [SupportController::class, 'index']);
+    Route::post('/support/threads', [SupportController::class, 'store'])
+        ->middleware('throttle:support-thread');
+    Route::get('/support/threads/{thread}', [SupportController::class, 'show'])
+        ->whereNumber('thread')
+        ->can('view', 'thread');
+    Route::post('/support/threads/{thread}/messages', [SupportController::class, 'storeMessage'])
+        ->whereNumber('thread')
+        ->middleware('throttle:support-message')
+        ->can('reply', 'thread');
 });

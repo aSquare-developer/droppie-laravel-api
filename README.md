@@ -13,6 +13,7 @@ Test application: [https://droppie.asquare.ee/](https://droppie.asquare.ee/)
 - Asynchronous route distance calculation by car, scooter or bicycle, or on foot
 - Reusable normalized address records
 - Route filtering, profile management, and PDF reports
+- In-app support messages between users and staff, with email notifications
 
 ## Requirements
 
@@ -176,7 +177,7 @@ The event shows up in Sentry within a minute.
 
 ## Roles and Admin Page
 
-Every account has one of three fixed roles: `user` (default), `moderator` or `admin`. Admins can do everything moderators can. The `moderate` gate exists for moderators and admins, but there are no moderator features yet.
+Every account has one of three fixed roles: `user` (default), `moderator` or `admin`. Admins can do everything moderators can. The `moderate` gate (moderators and admins) opens the support messages section.
 
 Roles can only be changed on the server; registration, Google sign-in and profile updates never touch them:
 
@@ -187,7 +188,7 @@ php artisan users:set-role mari@example.com user
 
 The command refuses to take the admin role from the last admin, so make another user admin first. `GET /api/me` shows the role read-only.
 
-Admins see an **Admin** link in the top menu. `/admin` and `/admin/users` answer 404 to everyone else, guests included. The overview shows aggregate figures, cached for 5 minutes:
+Admins see an **Admin** link in the top menu; moderators and admins also see **Messages** (see Support Messages). `/admin` and `/admin/users` answer 404 to everyone else, guests included. The overview shows aggregate figures, cached for 5 minutes:
 
 - users: total, new, active (by `last_active_at`, updated at most every 5 minutes per user), per role, signed in with Google, and the emails of admins and moderators;
 - routes by period and distance status; stored addresses and the 10 most used ones (address and count only);
@@ -202,6 +203,70 @@ Admins see an **Admin** link in the top menu. `/admin` and `/admin/users` answer
 The list is sorted by last activity (default) or by registration date, and can be searched by email, first name or last name.
 
 Every real request to Google Routes, Places (Autocomplete, Details, Find Place) and Address Validation is counted per day; distance cache hits are counted as `routes_cache_hit`. A failed count is only logged and never breaks the request.
+
+## Support Messages
+
+Users ask questions inside Droppie (**Support** in the top menu), and moderators and admins answer them in **Messages** (`/admin/messages`). Each conversation is a thread with a subject and plain-text messages. There are no attachments, HTML or markdown. Text is escaped when shown, and line breaks are kept.
+
+**Who sees what**
+
+- **Users** see only their own threads. Another user's thread answers 404 on the web and in the API.
+- **Staff replies, as users see them:** every staff reply is signed with the fixed "Droppie support". Pages, API responses and emails to users never contain a staff member's name, email, id or role. The API resources list their fields one by one.
+- **Staff** (the `moderate` gate: moderators and admins) see every thread, the author's name and email, and which staff member wrote each reply. These are shown only in the staff section. `/admin/messages` answers 404 to everyone else, guests included.
+- **`/admin` and `/admin/users`** stay admin-only, so moderators get 404 there.
+- **Verified email:** writing to support needs one, like every other page. Before that, the web redirects to the verification page and the API answers 403.
+
+**Statuses**
+
+| Status | When | Users see |
+|---|---|---|
+| `open` | new, or the user wrote after the last reply | "Waiting for support" (staff: "Awaiting reply") |
+| `answered` | staff replied last | "Answered" |
+| `closed` | staff pressed **Close** | "Closed" |
+
+- **Writing in a closed thread:** nobody can. A user who needs more help starts a new thread. Staff press **Reopen** first; the thread goes back to `answered` or `open`, depending on who wrote last.
+- **Saving a message:** the new message, the status and `last_message_at` change in one transaction with the thread row locked. Two staff members replying at once both get their message saved.
+- **Unread markers:** a user's list shows "new reply" when support wrote after the user last opened the thread. The staff list marks threads the user wrote in after staff last opened them.
+- **Menu counter:** the **Messages** menu item shows how many threads await a reply.
+- **Admin page:** `/admin` shows how many conversations are open and how many days the oldest one has been waiting for a reply.
+
+**Limits**
+
+- at most 5 open (not closed) threads per user;
+- at most 3 new threads an hour per user (`support-thread` rate limiter);
+- at most 10 messages an hour per user (`support-message`);
+- subject up to 120 characters, message up to 5 000;
+- staff replies are not rate-limited.
+
+**Emails**
+
+| Event | Who gets it | Content |
+|---|---|---|
+| A user asks a question or writes in a thread | every admin and moderator from the `users` table (not `ADMIN_ALERT_EMAIL`), except the author | thread subject, author's name, link to `/admin/messages/{id}` |
+| Staff reply | the thread's user, if their email is verified | "You have a new reply from Droppie support", thread subject, link to `/support/{id}` |
+
+- **Never in emails:** message text, or any staff name or address. Emails come from `MAIL_FROM_ADDRESS` with no Reply-To.
+- **Throttling:** at most one email per recipient and thread every 15 minutes. The next email says how many messages arrived in between. No email goes to the author of the message.
+- **Queue:** emails are queued, so the scheduler's `queue:work` sends them within about a minute (see Queue and Scheduler). If an email cannot be queued, the message is still saved, the user sees no error, and the failure is logged with the thread id only. An email that fails in the queue is retried, and then reported like any failed job.
+- **Settings:** only the usual `MAIL_*` settings are needed (see Mail). There are no subscription settings.
+
+**Privacy**
+
+- **Logs:** message text and subjects are never logged.
+- **Sentry:** `SentryScrubber` filters any `subject` or `body` field, and request bodies are never sent.
+- **Deleting accounts:** deleting a user deletes their threads and messages. Deleting a staff account keeps its replies; the sender just becomes empty, and the replies still show as "Droppie support".
+
+**API** (`auth:sanctum` + verified email, the user's side only)
+
+| Method | Endpoint | Body | Response |
+|---|---|---|---|
+| `GET` | `/api/support/threads` | | the user's threads, 25 per page, newest activity first |
+| `POST` | `/api/support/threads` | `subject`, `body` | 201, the thread with its messages |
+| `GET` | `/api/support/threads/{id}` | | the thread with its messages; marks it read |
+| `POST` | `/api/support/threads/{id}/messages` | `body` | 201, the thread with its messages; 403 if the thread is closed |
+
+- **Thread fields:** `id`, `subject`, `status`, `status_label`, `can_reply`, `has_new_reply`, `last_message_at`, `created_at`, `messages`.
+- **Message fields:** `id`, `from_support`, `author` ("You" or "Droppie support"), `body`, `created_at`.
 
 ## PDF Reports
 

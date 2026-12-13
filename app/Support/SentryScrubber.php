@@ -13,14 +13,18 @@ use Throwable;
 
 /**
  * Keeps secrets and personal data out of everything sent to Sentry: passwords, Sanctum
- * tokens, Google API keys, cookies and SQL values. The user is identified by id only.
+ * tokens, Google API keys, cookies, SQL values and support message text. The user is
+ * identified by id only.
  */
 class SentryScrubber
 {
     public const FILTERED = '[Filtered]';
 
-    /** Keys whose values are always replaced, wherever they appear. */
-    private const SENSITIVE_KEY = '/pass(word)?|secret|token|api[_-]?key|^key$|authori[sz]ation|cookie|session|csrf|xsrf|credential|dsn/i';
+    /**
+     * Keys whose values are always replaced, wherever they appear. subject and body are support
+     * conversation text, which users write for support only.
+     */
+    private const SENSITIVE_KEY = '/pass(word)?|secret|token|api[_-]?key|^key$|authori[sz]ation|cookie|session|csrf|xsrf|credential|dsn|^subject$|^body$/i';
 
     /** @var array<string, string> pattern => replacement */
     private const SENSITIVE_TEXT = [

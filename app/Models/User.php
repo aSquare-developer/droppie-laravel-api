@@ -138,6 +138,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(TripReport::class);
     }
 
+    public function supportThreads(): HasMany
+    {
+        return $this->hasMany(SupportThread::class);
+    }
+
     public function socialAccounts(): HasMany
     {
         return $this->hasMany(SocialAccount::class);

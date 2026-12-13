@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Gate::define('viewAdmin', fn (User $user): bool => $user->isAdmin());
-        // Moderators and admins. No moderator features exist yet.
+        // Moderators and admins: the support messages section.
         Gate::define('moderate', fn (User $user): bool => $user->isModerator());
 
         // Jobs that have used up their retries.
@@ -99,6 +99,13 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('reports', fn (Request $request): Limit => Limit::perMinute(10)
             ->by($this->rateLimitKey($request)));
+
+        // Support: new conversations and messages per user. Staff replies are not limited.
+        RateLimiter::for('support-thread', fn (Request $request): Limit => Limit::perHour(3)
+            ->by('support-thread|'.$this->rateLimitKey($request)));
+
+        RateLimiter::for('support-message', fn (Request $request): Limit => Limit::perHour(10)
+            ->by('support-message|'.$this->rateLimitKey($request)));
     }
 
     private function rateLimitKey(Request $request): string

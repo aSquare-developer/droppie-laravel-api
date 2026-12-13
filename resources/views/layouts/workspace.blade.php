@@ -2,14 +2,25 @@
 
 @section('body')
     @php
+        // 'active' lists the route names that highlight the item.
         $navItems = [
-            ['route' => 'dashboard', 'label' => 'Trips'],
-            ['route' => 'reports', 'label' => 'Reports'],
-            ['route' => 'account', 'label' => 'Account'],
+            ['route' => 'dashboard', 'label' => 'Trips', 'active' => ['dashboard']],
+            ['route' => 'reports', 'label' => 'Reports', 'active' => ['reports']],
+            ['route' => 'account', 'label' => 'Account', 'active' => ['account']],
+            ['route' => 'support', 'label' => 'Support', 'active' => ['support', 'support.*']],
         ];
 
+        if (auth()->user()?->can('moderate')) {
+            $navItems[] = [
+                'route' => 'admin.messages',
+                'label' => 'Messages',
+                'active' => ['admin.messages', 'admin.messages.*'],
+                'count' => app(\App\Services\SupportService::class)->awaitingReplyCount(),
+            ];
+        }
+
         if (auth()->user()?->can('viewAdmin')) {
-            $navItems[] = ['route' => 'admin', 'label' => 'Admin'];
+            $navItems[] = ['route' => 'admin', 'label' => 'Admin', 'active' => ['admin', 'admin.users']];
         }
     @endphp
 
@@ -24,9 +35,9 @@
                 @foreach ($navItems as $item)
                     <a
                         href="{{ route($item['route']) }}"
-                        @class(['nav-link', 'is-active' => request()->routeIs($item['route'], $item['route'].'.*')])
-                        @if (request()->routeIs($item['route'], $item['route'].'.*')) aria-current="page" @endif
-                    >{{ $item['label'] }}</a>
+                        @class(['nav-link', 'is-active' => request()->routeIs(...$item['active'])])
+                        @if (request()->routeIs(...$item['active'])) aria-current="page" @endif
+                    >{{ $item['label'] }}@if (($item['count'] ?? 0) > 0) <span class="nav-count" aria-label="{{ $item['count'] }} awaiting reply">{{ $item['count'] }}</span>@endif</a>
                 @endforeach
             </nav>
 

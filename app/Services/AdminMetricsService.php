@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DistanceStatus;
+use App\Enums\SupportThreadStatus;
 use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -46,6 +47,7 @@ class AdminMetricsService
             'cache' => $this->cache(),
             'google' => $this->google($now),
             'queue' => $this->queue($now),
+            'support' => $this->support($now),
         ];
     }
 
@@ -207,6 +209,26 @@ class AdminMetricsService
             'pending' => Schema::hasTable($jobs) ? DB::table($jobs)->count() : 0,
             'oldest_age_seconds' => $oldest === null ? null : max(0, $now->getTimestamp() - (int) $oldest),
             'failed' => Schema::hasTable($failed) ? DB::table($failed)->count() : 0,
+        ];
+    }
+
+    /**
+     * Open conversations (not closed) and how long the oldest one waiting for a reply has waited.
+     * A thread waits since its last message, which is the user's while its status is "open".
+     *
+     * @return array<string, int|null>
+     */
+    private function support(CarbonImmutable $now): array
+    {
+        $threads = DB::table('support_threads');
+        $oldestWaiting = (clone $threads)->where('status', SupportThreadStatus::Open->value)->min('last_message_at');
+
+        return [
+            'open' => (clone $threads)->where('status', '!=', SupportThreadStatus::Closed->value)->count(),
+            'awaiting_reply' => (clone $threads)->where('status', SupportThreadStatus::Open->value)->count(),
+            'oldest_waiting_days' => $oldestWaiting === null
+                ? null
+                : (int) floor(CarbonImmutable::parse($oldestWaiting)->diffInDays($now, true)),
         ];
     }
 

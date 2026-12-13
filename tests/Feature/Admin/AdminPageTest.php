@@ -34,7 +34,10 @@ it('shows the Admin menu link only to admins', function () {
     $moderator = User::factory()->moderator()->withProfile()->create();
     $admin = User::factory()->admin()->withProfile()->create();
 
-    $this->actingAs($user)->get(route('account'))->assertDontSee(route('admin'));
-    $this->actingAs($moderator)->get(route('account'))->assertDontSee(route('admin'));
-    $this->actingAs($admin)->get(route('account'))->assertSee(route('admin'));
+    // The exact link: moderators do see /admin/messages.
+    $adminLink = 'href="'.route('admin').'"';
+
+    $this->actingAs($user)->get(route('account'))->assertDontSee($adminLink, false);
+    $this->actingAs($moderator)->get(route('account'))->assertDontSee($adminLink, false);
+    $this->actingAs($admin)->get(route('account'))->assertSee($adminLink, false);
 });
