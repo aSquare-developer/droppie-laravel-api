@@ -11,6 +11,7 @@
         $google = $metrics['google'];
         $queue = $metrics['queue'];
         $cache = $metrics['cache'];
+        $support = $metrics['support'];
         $age = function (?int $seconds): string {
             if ($seconds === null) {
                 return '—';
@@ -76,6 +77,17 @@
                 </table>
             @endif
             <p class="admin-note">Roles change only with <code>php artisan users:set-role</code>.</p>
+        </section>
+
+        <section class="panel-section">
+            <div class="section-title"><h2>Support</h2><a class="text-action" href="{{ route('admin.messages') }}">Messages</a></div>
+            <table class="admin-table">
+                <tbody>
+                    <tr><th scope="row">Open conversations</th><td class="numeric">{{ $n($support['open']) }}</td></tr>
+                    <tr><th scope="row">Awaiting reply</th><td class="numeric">{{ $n($support['awaiting_reply']) }}</td></tr>
+                    <tr><th scope="row">Oldest awaiting reply</th><td class="numeric">{{ $support['oldest_waiting_days'] === null ? '—' : $n($support['oldest_waiting_days']).' '.\Illuminate\Support\Str::plural('day', $support['oldest_waiting_days']) }}</td></tr>
+                </tbody>
+            </table>
         </section>
 
         <section class="panel-section">
