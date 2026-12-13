@@ -435,8 +435,15 @@ A deploy (`deploy/release.sh`) runs these steps:
 4. Switch the symlink atomically.
 5. Run `queue:restart`.
 6. Clear PHP's OPcache (`deploy/reset-opcache.sh`, also run after a rollback).
+7. Check `/up`, then the frontend (`deploy/smoke-check.sh`, also run after a rollback). The check reads the CSS and JS file names from the live release's `public/build/manifest.json`, requires `/login` to reference exactly those files, and requires each file to answer 200 as `text/css` or JavaScript. This catches PHP still serving an older release, or missing build files.
 
-If any step before the switch fails, the new release is deleted and the old one stays live. Maintenance mode is used only when there are pending migrations, and only while they run. If `/up` fails after the switch, the workflow switches back to the previous release by itself.
+If any step before the switch fails, the new release is deleted and the old one stays live. Maintenance mode is used only when there are pending migrations, and only while they run. If `/up` or the frontend check fails after the switch, the workflow switches back to the previous release by itself and clears OPcache again. To run the check by hand:
+
+```bash
+bash ~/.droppie-deploy/smoke-check.sh /path/to/DEPLOY_PATH https://your-site
+```
+
+It prints which files the release expects, and, on failure, which files `/login` actually references.
 
 To roll back by hand, run the **Deploy production** workflow (Actions → Run workflow) with `action: rollback`. Leave `release` empty for the release before the current one, or name a directory from `releases/`. The same works on the server:
 
