@@ -153,13 +153,13 @@ jobs:
         run: |
           set -euo pipefail
           # The deploy scripts ship inside the release itself.
-          tar -xzf release.tar.gz ./deploy/release.sh ./deploy/rollback.sh ./deploy/reset-opcache.sh
+          tar -xzf release.tar.gz ./deploy/release.sh ./deploy/rollback.sh ./deploy/reset-opcache.sh ./deploy/smoke-check.sh
 
           # A private directory in the deploy user's home: /tmp may be shared on the host.
           # shellcheck disable=SC2086
           ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p -m 700 .droppie-deploy && chmod 700 .droppie-deploy"
           # shellcheck disable=SC2086
-          scp $SSH_OPTS -P "$DEPLOY_PORT" release.tar.gz deploy/release.sh deploy/rollback.sh deploy/reset-opcache.sh \
+          scp $SSH_OPTS -P "$DEPLOY_PORT" release.tar.gz deploy/release.sh deploy/rollback.sh deploy/reset-opcache.sh deploy/smoke-check.sh \
             "$DEPLOY_USER@$DEPLOY_HOST:.droppie-deploy/"
 
       - name: Activate release
@@ -200,15 +200,30 @@ jobs:
             --max-time 20 \
             "${PRODUCTION_URL%/}/up"
 
-      - name: Roll back to the previous release
-        # Only after the switch: if activation itself failed, the old release is still live.
-        if: ${{ failure() && steps.health.outcome == 'failure' }}
+      - name: Check frontend assets
+        id: smoke
+        # /up alone missed a release whose pages referenced CSS the server no longer had.
+        if: ${{ env.PRODUCTION_URL != '' }}
         shell: bash
         run: |
           set -euo pipefail
-          echo "::error::The new release failed its health check; switching back to the previous release."
+          # shellcheck disable=SC2086
+          ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            bash .droppie-deploy/smoke-check.sh "$DEPLOY_PATH" "$PRODUCTION_URL"
+
+      - name: Roll back to the previous release
+        # Only after the switch: if activation itself failed, the old release is still live.
+        if: ${{ failure() && (steps.health.outcome == 'failure' || steps.smoke.outcome == 'failure') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::error::The new release failed its health or frontend check; switching back to the previous release."
           # shellcheck disable=SC2086
           ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash .droppie-deploy/rollback.sh "$DEPLOY_PATH"
+          # PHP workers may have picked up the failed release; clear OPcache for the one now live.
+          # shellcheck disable=SC2086
+          ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            bash .droppie-deploy/reset-opcache.sh "$DEPLOY_PATH" "$PRODUCTION_URL"
 
   rollback:
     name: Roll back
@@ -246,7 +261,7 @@ jobs:
           # shellcheck disable=SC2086
           ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p -m 700 .droppie-deploy && chmod 700 .droppie-deploy"
           # shellcheck disable=SC2086
-          scp $SSH_OPTS -P "$DEPLOY_PORT" deploy/rollback.sh deploy/reset-opcache.sh "$DEPLOY_USER@$DEPLOY_HOST:.droppie-deploy/"
+          scp $SSH_OPTS -P "$DEPLOY_PORT" deploy/rollback.sh deploy/reset-opcache.sh deploy/smoke-check.sh "$DEPLOY_USER@$DEPLOY_HOST:.droppie-deploy/"
           # shellcheck disable=SC2086
           ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
             bash .droppie-deploy/rollback.sh "$DEPLOY_PATH" "$TARGET_RELEASE"
@@ -269,3 +284,12 @@ jobs:
           set -euo pipefail
           curl --fail --show-error --silent --retry 5 --retry-delay 5 --retry-all-errors --max-time 20 \
             "${PRODUCTION_URL%/}/up"
+
+      - name: Check frontend assets
+        if: ${{ env.PRODUCTION_URL != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          ssh $SSH_OPTS -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            bash .droppie-deploy/smoke-check.sh "$DEPLOY_PATH" "$PRODUCTION_URL"
