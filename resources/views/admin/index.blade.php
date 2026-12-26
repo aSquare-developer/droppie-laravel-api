@@ -143,6 +143,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                <x-google-maps-attribution class="google-attribution-list" />
             @endif
             <p class="admin-note">{{ $n($addresses['total']) }} addresses stored, {{ $n($addresses['new_30_days']) }} added in 30 days.</p>
         </section>

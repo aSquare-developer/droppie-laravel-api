@@ -49,6 +49,8 @@
                 <button class="primary-action" type="submit">Sign in</button>
             </form>
 
+            @include('partials.legal-consent')
+
             <p class="auth-footnote"><a class="text-action" href="{{ route('password.request') }}">Forgot password?</a></p>
         </section>
     </main>

@@ -97,6 +97,24 @@ The profile has a country (ISO code, chosen from a list) and a home city. When t
 
 Autocomplete lists the user's matching history first (marked "Recent") and asks Google Places only when the history has fewer than five matches; Google results already in the history are skipped. If Google is unavailable, the history matches are still returned.
 
+## Terms of Use, Privacy Policy and Google Maps Attribution
+
+`/terms` and `/privacy` are public pages (guests, signed-in and unverified users). Their links are in the footer of every page, and the sign-in and registration pages say that creating an account (with the form or with Google) means agreeing to them.
+
+The operator's details come only from the environment (`config/legal.php`):
+
+```env
+LEGAL_OPERATOR_NAME="Company name OÜ"      # required
+LEGAL_REGISTRY_CODE=                       # optional, line left out when empty
+LEGAL_ADDRESS=                             # optional, line left out when empty
+LEGAL_CONTACT_EMAIL=privacy@example.com    # required, a valid address
+LEGAL_EFFECTIVE_DATE=2027-01-15            # required, YYYY-MM-DD
+```
+
+In production both pages answer 404 and the links are hidden until the three required values are set and valid, so an unfinished text is never published. Locally and in tests the pages always open and show which variable is missing. Run `php artisan config:cache` after changing them.
+
+Addresses and distances from Google are shown without a Google map, so they carry the official Google Maps logo (`public/images/google-maps/`, files used unchanged) through the `<x-google-maps-attribution />` component: grey on light backgrounds, white on dark ones, for the chosen theme or the system theme. It is shown in the address suggestions, on the trip list, on the edit form, in the report history, on the admin page's address list and in the PDF report.
+
 ## Travel Modes
 
 The profile has a travel mode: **Car** (default), **Scooter or bicycle**, or **On foot**. New routes are calculated by Google Routes for that mode (`DRIVE`, `BICYCLE`, `WALK`; scooters ride where bicycles do), and every route keeps the mode it was created with, so changing the profile never changes old trips. An edited route is recalculated in its own mode. Distances are cached per mode.
