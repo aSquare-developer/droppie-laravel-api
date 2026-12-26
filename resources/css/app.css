@@ -307,8 +307,11 @@ html {
     background: var(--bg);
 }
 
+/* A column, so the legal footer sits at the bottom of short pages and below long ones. */
 body {
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
     margin: 0;
     color: var(--ink);
     background:
@@ -458,12 +461,21 @@ label span {
     top: calc(100% + 6px);
     right: 0;
     left: 0;
-    max-height: 260px;
-    overflow: auto;
+    overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--surface);
     box-shadow: var(--shadow-pop);
+}
+
+/* Only the list scrolls; the Google Maps attribution below it stays in view. */
+.address-suggestion-list {
+    max-height: 230px;
+    overflow: auto;
+}
+
+.address-suggestions .google-attribution {
+    border-top: 1px solid var(--line);
 }
 
 .address-suggestions button {
@@ -616,7 +628,7 @@ input[data-address-state="invalid"] {
 }
 
 .auth-shell {
-    min-height: 100vh;
+    flex: 1 0 auto;
     display: grid;
     grid-template-columns: minmax(360px, 0.9fr) minmax(380px, 1.1fr);
 }
@@ -625,7 +637,6 @@ input[data-address-state="invalid"] {
     position: relative;
     display: grid;
     align-content: space-between;
-    min-height: 100vh;
     padding: 34px;
     overflow: hidden;
     background:
@@ -993,8 +1004,8 @@ input[data-address-state="invalid"] {
 }
 
 .app-shell {
+    flex: 1 0 auto;
     width: min(1480px, 100%);
-    min-height: 100vh;
     margin: 0 auto;
     padding: 20px;
 }
@@ -1877,5 +1888,175 @@ input[data-address-state="invalid"] {
 
     .support-message {
         max-width: 100%;
+    }
+}
+
+/*
+ * Google Maps attribution (components/google-maps-attribution). The official logo is 18px high,
+ * with its own aspect ratio, never stretched or cropped, and has at least 10px of clear space
+ * on the left, right and top and 5px below. The grey logo is for light backgrounds, the white
+ * one for dark backgrounds, following the chosen theme or, on Auto, the system theme.
+ */
+.google-attribution {
+    display: flex;
+    padding: 10px 10px 5px;
+}
+
+.google-attribution-logo {
+    flex: none;
+    width: auto;
+    max-width: none;
+    height: 18px;
+}
+
+.google-attribution-dark {
+    display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .google-attribution-light {
+        display: none;
+    }
+
+    :root:not([data-theme="light"]) .google-attribution-dark {
+        display: block;
+    }
+}
+
+:root[data-theme="dark"] .google-attribution-light {
+    display: none;
+}
+
+:root[data-theme="dark"] .google-attribution-dark {
+    display: block;
+}
+
+/* Legal links at the bottom of every page. */
+.site-footer {
+    padding: 18px 20px 22px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.site-footer nav {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.site-footer a,
+.legal-consent a,
+.legal-document a {
+    color: var(--brand);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.site-footer a:hover,
+.legal-consent a:hover,
+.legal-document a:hover {
+    color: var(--brand-hover);
+}
+
+.legal-consent {
+    margin-top: -6px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+/* Terms of Use and Privacy Policy: a plain reading column. */
+.legal-shell {
+    flex: 1 0 auto;
+    width: min(780px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: 20px 0 32px;
+}
+
+.legal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.legal-header .brand-row {
+    color: inherit;
+    text-decoration: none;
+}
+
+.legal-document {
+    padding: 32px 36px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: var(--shadow-panel);
+    line-height: 1.65;
+}
+
+.legal-document h1 {
+    margin-bottom: 4px;
+    font-size: clamp(1.6rem, 4vw, 2.1rem);
+    font-weight: 850;
+    line-height: 1.15;
+}
+
+.legal-document h2 {
+    margin: 26px 0 8px;
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.legal-document p + p,
+.legal-document p + ul,
+.legal-document ul + p,
+.legal-document address + p {
+    margin-top: 10px;
+}
+
+.legal-document ul {
+    padding-left: 22px;
+    list-style: disc;
+}
+
+.legal-document li + li {
+    margin-top: 4px;
+}
+
+.legal-meta {
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.legal-draft {
+    margin-top: 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--warning-line);
+    border-radius: 8px;
+    background: var(--warning-soft);
+    color: var(--warning-text);
+    font-size: 0.88rem;
+}
+
+.legal-operator {
+    display: grid;
+    gap: 2px;
+    margin-top: 8px;
+    font-style: normal;
+}
+
+@media (max-width: 640px) {
+    .legal-shell {
+        width: calc(100% - 24px);
+        padding-top: 14px;
+    }
+
+    .legal-document {
+        padding: 22px 18px;
     }
 }

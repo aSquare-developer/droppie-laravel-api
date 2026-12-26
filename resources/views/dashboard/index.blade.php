@@ -75,7 +75,10 @@
                             >
                             <input name="start_place_id" data-address-place-id="start" type="hidden" value="{{ old('start_place_id', $editingStart?->place_id) }}">
                             <input name="start_address_session_token" data-address-session-token="start" type="hidden" value="{{ old('start_address_session_token') }}">
-                            <div class="address-suggestions" data-address-suggestions="start" hidden></div>
+                            <div class="address-suggestions" data-address-suggestions="start" hidden>
+                                <div class="address-suggestion-list" data-address-suggestion-list></div>
+                                <x-google-maps-attribution />
+                            </div>
                         </div>
                         <small class="address-hint" data-address-hint="start"></small>
                     </label>
@@ -96,7 +99,10 @@
                             >
                             <input name="end_place_id" data-address-place-id="end" type="hidden" value="{{ old('end_place_id', $editingEnd?->place_id) }}">
                             <input name="end_address_session_token" data-address-session-token="end" type="hidden" value="{{ old('end_address_session_token') }}">
-                            <div class="address-suggestions" data-address-suggestions="end" hidden></div>
+                            <div class="address-suggestions" data-address-suggestions="end" hidden>
+                                <div class="address-suggestion-list" data-address-suggestion-list></div>
+                                <x-google-maps-attribution />
+                            </div>
                         </div>
                         <small class="address-hint" data-address-hint="end"></small>
                     </label>
@@ -114,6 +120,11 @@
                     </p>
 
                     <button class="primary-action" type="submit">{{ $editingRoute ? 'Save' : 'Add route' }}</button>
+
+                    {{-- The fields hold addresses from Google when editing a saved route or after a failed save. --}}
+                    @if ($editingStart || $editingEnd || old('start_place_id') || old('end_place_id'))
+                        <x-google-maps-attribution class="google-attribution-form" />
+                    @endif
                 </form>
             </section>
         </aside>
@@ -176,6 +187,11 @@
                     </div>
                 @endforelse
             </div>
+
+            {{-- Outside the live regions, so the status refresh never removes it. --}}
+            @if ($dayRoutes->isNotEmpty())
+                <x-google-maps-attribution class="google-attribution-list" />
+            @endif
 
             @if ($dayRoutes->count() > 3)
                 @include('dashboard.day-nav', ['withPicker' => false])

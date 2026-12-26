@@ -102,6 +102,18 @@
             text-align: right;
         }
 
+        /* Google Maps attribution: 18px logo with at least 10px clear space on the sides and top, 5px below. */
+        .google-attribution {
+            float: left;
+            padding: 10px 10px 5px;
+        }
+
+        .google-attribution img {
+            display: block;
+            width: auto;
+            height: 18px;
+        }
+
         .total {
             margin-top: 12px;
             font-size: 11px;
@@ -181,6 +193,12 @@
             @endforelse
         </tbody>
     </table>
+
+    {{-- Addresses and distances come from Google, so the logo sits right below the table. The official
+         file is embedded unchanged as a data URL, so the PDF engine needs no file access. --}}
+    <div class="google-attribution">
+        <img src="data:image/svg+xml;base64,{{ base64_encode(file_get_contents(public_path('images/google-maps/GoogleMaps_Logo_Gray.svg'))) }}" alt="Google Maps">
+    </div>
 
     <div class="total">
         Total: {{ number_format($report->total_distance_km, 1, '.', ' ') }} km

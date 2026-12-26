@@ -233,18 +233,21 @@ async function fetchAddressSuggestions(field, query) {
 
 function renderAddressSuggestions(field, suggestions) {
     const container = document.querySelector(`[data-address-suggestions="${field}"]`);
+    // The Google Maps attribution sits after this list in the same box and is never re-rendered;
+    // every suggestion, "Recent" ones included, is Google data, so it shows whenever the box does.
+    const list = container?.querySelector('[data-address-suggestion-list]');
 
-    if (!container) {
+    if (!list) {
         return;
     }
 
     if (!suggestions.length) {
         container.hidden = true;
-        container.innerHTML = '';
+        list.innerHTML = '';
         return;
     }
 
-    container.innerHTML = suggestions.map((suggestion, index) => `
+    list.innerHTML = suggestions.map((suggestion, index) => `
         <button type="button" data-address-suggestion="${index}">
             <strong>
                 ${escapeHtml(suggestion.main_text || suggestion.description)}
@@ -255,7 +258,7 @@ function renderAddressSuggestions(field, suggestions) {
     `).join('');
     container.hidden = false;
 
-    container.querySelectorAll('[data-address-suggestion]').forEach((button) => {
+    list.querySelectorAll('[data-address-suggestion]').forEach((button) => {
         button.addEventListener('mousedown', (event) => event.preventDefault());
         button.addEventListener('click', () => {
             const suggestion = suggestions[Number(button.dataset.addressSuggestion)];
@@ -299,13 +302,14 @@ async function selectAddressSuggestion(field, suggestion) {
 
 function hideAddressSuggestions(field) {
     const container = document.querySelector(`[data-address-suggestions="${field}"]`);
+    const list = container?.querySelector('[data-address-suggestion-list]');
 
-    if (!container) {
+    if (!list) {
         return;
     }
 
     container.hidden = true;
-    container.innerHTML = '';
+    list.innerHTML = '';
 }
 
 function setAddressHint(field, text, type = '') {

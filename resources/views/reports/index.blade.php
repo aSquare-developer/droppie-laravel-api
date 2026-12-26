@@ -96,6 +96,9 @@
                     </table>
                 </div>
 
+                {{-- The distances are totals of Google route distances. --}}
+                <x-google-maps-attribution class="google-attribution-list" />
+
                 @if ($reports->hasPages())
                     <nav class="pagination" aria-label="Pagination">
                         @if ($reports->onFirstPage())

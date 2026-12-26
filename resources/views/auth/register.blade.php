@@ -53,6 +53,8 @@
                 </label>
                 <button class="primary-action" type="submit">Create account</button>
             </form>
+
+            @include('partials.legal-consent')
         </section>
     </main>
 @endsection

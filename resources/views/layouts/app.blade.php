@@ -22,5 +22,7 @@
     </head>
     <body>
         @yield('body')
+
+        @include('partials.site-footer')
     </body>
 </html>
