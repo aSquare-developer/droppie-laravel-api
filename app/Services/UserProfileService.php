@@ -62,7 +62,9 @@ class UserProfileService
     }
 
     /**
-     * Look the city up again when it or the country changes, to bias address suggestions.
+     * Look the city up again when it or the country changes, or when an earlier lookup failed
+     * and left the coordinates empty, to bias address suggestions. An unchanged city that
+     * already has coordinates sends no request to Google.
      *
      * @param  array<string, mixed>  $profileData
      * @return array<string, float|null>
@@ -72,7 +74,10 @@ class UserProfileService
         $city = array_key_exists('city', $profileData) ? $profileData['city'] : $profile?->city;
         $countryCode = array_key_exists('country_code', $profileData) ? $profileData['country_code'] : $profile?->country_code;
 
-        if ($profile !== null && $city === $profile->city && $countryCode === $profile->country_code) {
+        $unchanged = $profile !== null && $city === $profile->city && $countryCode === $profile->country_code;
+        $located = $profile?->city_latitude !== null && $profile?->city_longitude !== null;
+
+        if ($unchanged && (blank($city) || $located)) {
             return [];
         }
 

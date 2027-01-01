@@ -93,7 +93,9 @@ Addresses are stored in the reusable `addresses` table. The `routes` table store
 
 The address catalog is shared only for `place_id` deduplication. Autocomplete history is stored in `address_usages` and scoped to the authenticated user, so one user cannot receive addresses previously entered by another user.
 
-The profile has a country (ISO code, chosen from a list) and a home city. When the city is saved, its coordinates are looked up once with Places "Find Place" (same Places API key). Suggestions from Google then prefer that country (`region`) and places within 50 km of the city (`location`/`radius`); `GOOGLE_PLACES_COUNTRY` still restricts them. If the city cannot be found, the profile is saved without the city bias.
+The profile has a country (ISO code, chosen from a list) and a home city. When the city is saved, its coordinates are looked up with Places "Find Place" (same Places API key). The lookup runs again when the city or country changes, or when an earlier lookup failed and left the coordinates empty; an unchanged city with coordinates sends no request. If the city cannot be found, the profile is saved without the city bias.
+
+Suggestions from Google prefer the profile country (`region`) and places within 50 km of the city (`location`/`radius`); `GOOGLE_PLACES_COUNTRY` still restricts them to its countries. Those parameters only rank results, so the request also sends the city as `origin`, which makes Google return each match's distance. When at least one match is within 50 km, the ones farther away are dropped; when none is, all matches are shown, so typing another city's name still finds addresses there (no `strictbounds`). This filter runs before the history is merged in, so a nearby Google match that repeats a "Recent" entry still counts as near.
 
 Autocomplete lists the user's matching history first (marked "Recent") and asks Google Places only when the history has fewer than five matches; Google results already in the history are skipped. If Google is unavailable, the history matches are still returned.
 

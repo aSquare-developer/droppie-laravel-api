@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Address;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -134,4 +135,146 @@ it('sends no preference when the profile has no country or city', function () {
     $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/addresses/autocomplete?input=Riia')->assertOk();
 
     Http::assertSent(fn (Request $request): bool => ! isset($request['region']) && ! isset($request['location']));
+});
+
+function tartuProfileUser(): User
+{
+    return User::factory()->withProfile([
+        'first_name' => 'Artur', 'country_code' => 'EE', 'country' => 'Estonia', 'city' => 'Tartu',
+        'city_latitude' => 58.378, 'city_longitude' => 26.729,
+    ])->create();
+}
+
+/** A Places Autocomplete (Legacy) prediction, with distance_meters as Google adds it when origin is sent. */
+function kaldaPrediction(string $placeId, string $city, ?int $distanceMeters): array
+{
+    return array_filter([
+        'place_id' => $placeId,
+        'description' => "Kalda tee 43, {$city}, Estonia",
+        'structured_formatting' => ['main_text' => 'Kalda tee 43', 'secondary_text' => "{$city}, Estonia"],
+        'distance_meters' => $distanceMeters,
+    ], fn ($value): bool => $value !== null);
+}
+
+function fakeAutocomplete(array $predictions): void
+{
+    Http::fake(['maps.googleapis.com/maps/api/place/autocomplete/json*' => Http::response([
+        'status' => 'OK',
+        'predictions' => $predictions,
+    ])]);
+}
+
+it('sends the profile city as origin and keeps only the suggestions near it', function () {
+    fakeAutocomplete([
+        kaldaPrediction('place-paikuse', 'Paikuse', 160_000),
+        kaldaPrediction('place-tartu', 'Tartu', 1_200),
+        kaldaPrediction('place-viljandi', 'Viljandi', 75_000),
+        kaldaPrediction('place-elva', 'Elva', 50_000),
+    ]);
+
+    $this->actingAs(tartuProfileUser(), 'sanctum')
+        ->getJson('/api/addresses/autocomplete?input='.urlencode('Kalda tee 43'))
+        ->assertOk()
+        ->assertJsonPath('data.*.place_id', ['place-tartu', 'place-elva'])
+        // The response format is unchanged: no distance leaks out.
+        ->assertJsonMissingPath('data.0.distance_meters');
+
+    Http::assertSent(fn (Request $request): bool => $request['origin'] === '58.378,26.729'
+        && $request['location'] === '58.378,26.729'
+        && (int) $request['radius'] === 50000
+        && ! isset($request['strictbounds']));
+});
+
+it('drops far suggestions even when the near Google match repeats a Recent address', function () {
+    $user = tartuProfileUser();
+    $address = Address::factory()->create([
+        'place_id' => 'place-tartu',
+        'formatted_address' => 'Kalda tee 43, 50703 Tartu, Estonia',
+        'city' => 'Tartu',
+        'street' => 'Kalda tee',
+    ]);
+    $user->addressUsages()->create(['address_id' => $address->id, 'use_count' => 1, 'last_used_at' => now()]);
+
+    fakeAutocomplete([
+        kaldaPrediction('place-tartu', 'Tartu', 1_200),
+        kaldaPrediction('place-paikuse', 'Paikuse', 160_000),
+        kaldaPrediction('place-viljandi', 'Viljandi', 75_000),
+    ]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/addresses/autocomplete?input='.urlencode('Kalda tee 43'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.place_id', 'place-tartu')
+        ->assertJsonPath('data.0.source', 'history');
+});
+
+it('returns every suggestion when none is near the profile city', function () {
+    fakeAutocomplete([
+        kaldaPrediction('place-paikuse', 'Paikuse', 160_000),
+        kaldaPrediction('place-viljandi', 'Viljandi', 75_000),
+        kaldaPrediction('place-unknown', 'Somewhere', null),
+    ]);
+
+    $this->actingAs(tartuProfileUser(), 'sanctum')
+        ->getJson('/api/addresses/autocomplete?input='.urlencode('Kalda tee 43'))
+        ->assertOk()
+        ->assertJsonPath('data.*.place_id', ['place-paikuse', 'place-viljandi', 'place-unknown']);
+});
+
+it('sends no origin and filters nothing when the profile has no city coordinates', function () {
+    fakeAutocomplete([
+        kaldaPrediction('place-paikuse', 'Paikuse', 160_000),
+        kaldaPrediction('place-tartu', 'Tartu', 1_200),
+    ]);
+    $user = User::factory()->withProfile(['first_name' => 'Artur', 'country_code' => 'EE', 'city' => 'Tartu'])->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/addresses/autocomplete?input='.urlencode('Kalda tee 43'))
+        ->assertOk()
+        ->assertJsonPath('data.*.place_id', ['place-paikuse', 'place-tartu']);
+
+    Http::assertSent(fn (Request $request): bool => ! isset($request['origin']) && ! isset($request['location']));
+});
+
+it('locates the city again on save when an earlier lookup left no coordinates', function () {
+    fakeFindPlace();
+    $user = User::factory()->withProfile([
+        'first_name' => 'Artur', 'country_code' => 'EE', 'country' => 'Estonia', 'city' => 'Tartu',
+        'city_latitude' => null, 'city_longitude' => null,
+    ])->create();
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Artur', 'country_code' => 'EE', 'city' => 'Tartu'])
+        ->assertRedirect(route('account'));
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'findplacefromtext')
+        && $request['input'] === 'Tartu, Estonia');
+    expect($user->profile()->first())
+        ->city_latitude->toBe(58.378)
+        ->city_longitude->toBe(26.729);
+});
+
+it('locates the city again when only one coordinate is missing', function () {
+    fakeFindPlace();
+    $user = User::factory()->withProfile([
+        'first_name' => 'Artur', 'country_code' => 'EE', 'country' => 'Estonia', 'city' => 'Tartu',
+        'city_latitude' => 58.378, 'city_longitude' => null,
+    ])->create();
+
+    $this->actingAs($user)->patch(route('profile.update'), ['name' => 'Artur', 'country_code' => 'EE', 'city' => 'Tartu']);
+
+    Http::assertSentCount(1);
+    expect($user->profile()->first()->city_longitude)->toBe(26.729);
+});
+
+it('does not call Google on save when no city is set', function () {
+    $user = User::factory()->withProfile(['first_name' => 'Artur', 'country_code' => 'EE', 'city' => null])->create();
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Artur', 'country_code' => 'EE', 'company_name' => 'Droppie'])
+        ->assertRedirect(route('account'));
+
+    Http::assertNothingSent();
 });

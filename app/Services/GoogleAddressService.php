@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\AddressLookupException;
 use App\Exceptions\InvalidAddressException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -16,7 +17,8 @@ class GoogleAddressService
     }
 
     /**
-     * Radius around the profile city that suggestions are biased towards.
+     * Radius around the profile city: suggestions inside it are preferred, and when any of
+     * them is inside it, the ones farther away are dropped.
      */
     private const CITY_BIAS_RADIUS_METERS = 50000;
 
@@ -47,14 +49,19 @@ class GoogleAddressService
             $params['components'] = $components;
         }
 
-        // region and location only rank results; components above still restricts them.
+        // region only ranks results; components above restricts them to the configured countries.
         if (filled($bias['region'] ?? null)) {
             $params['region'] = $bias['region'];
         }
 
+        // location and radius rank places near the profile city higher, but Google still returns
+        // matches from elsewhere. origin adds distance_meters to every prediction, which
+        // nearProfileCity() below uses to drop those far matches. No strictbounds: typing another
+        // city's name must still find addresses there.
         if (isset($bias['location'])) {
             $params['location'] = implode(',', $bias['location']);
             $params['radius'] = self::CITY_BIAS_RADIUS_METERS;
+            $params['origin'] = $params['location'];
         }
 
         $payload = $this->googleGet(
@@ -70,7 +77,15 @@ class GoogleAddressService
 
         $this->ensureGoogleStatus($payload, 'Google Places Autocomplete');
 
-        return collect($payload['predictions'] ?? [])
+        $predictions = collect($payload['predictions'] ?? []);
+
+        // Filtered here, while distance_meters is still available, and before AddressLookupService
+        // drops the results that repeat the user's history, so those still count as near ones.
+        if (isset($bias['location'])) {
+            $predictions = $this->nearProfileCity($predictions);
+        }
+
+        return $predictions
             ->map(fn (array $prediction): array => [
                 'place_id' => $prediction['place_id'] ?? null,
                 'description' => $prediction['description'] ?? null,
@@ -80,6 +95,24 @@ class GoogleAddressService
             ->filter(fn (array $prediction): bool => filled($prediction['place_id']) && filled($prediction['description']))
             ->values()
             ->all();
+    }
+
+    /**
+     * The predictions within CITY_BIAS_RADIUS_METERS of the profile city, when there is at least
+     * one; otherwise all of them, so an address elsewhere is still found (for example when the
+     * user types another city's name).
+     *
+     * @param  Collection<int, array<string, mixed>>  $predictions
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function nearProfileCity(Collection $predictions): Collection
+    {
+        $near = $predictions->filter(
+            fn (array $prediction): bool => is_numeric($prediction['distance_meters'] ?? null)
+                && $prediction['distance_meters'] <= self::CITY_BIAS_RADIUS_METERS
+        );
+
+        return $near->isNotEmpty() ? $near : $predictions;
     }
 
     /**
