@@ -28,7 +28,8 @@ class UserProfile extends Model
 
     /**
      * Preferences for address suggestions: prefer the profile country and places near the
-     * profile city. They only rank results; they never hide addresses elsewhere.
+     * profile city. When Google finds matches near the city, matches farther away are hidden;
+     * when it finds none, addresses elsewhere are still suggested (GoogleAddressService).
      *
      * @return array{region?: string, location?: array{0: float, 1: float}}
      */
