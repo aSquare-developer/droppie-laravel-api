@@ -17,6 +17,7 @@
         </script>
 
         <title>@yield('title', 'Droppie')</title>
+        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
